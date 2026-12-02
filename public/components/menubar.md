@@ -63,7 +63,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add menubar --harness` also copies `menu.harness.ts`, an Angular CDK test harness: `FzMenubarHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/menu.harness.ts).
+`npx fizzy-ui add menubar --harness` also copies `menu.harness.ts` (Angular CDK test harnesses): `FzMenubarHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/menu.harness.ts).
 
 ## Source
 

@@ -45,7 +45,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add tabs --harness` also copies `tabs.harness.ts`, an Angular CDK test harness: `FzTabsHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/tabs.harness.ts).
+`npx fizzy-ui add tabs --harness` also copies `tabs.harness.ts` (Angular CDK test harnesses): `FzTabsHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/tabs.harness.ts).
 
 ## Source
 

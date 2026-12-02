@@ -71,7 +71,11 @@ const ROOT_HARNESSES = ['FzDialogHarness', 'FzToastHarness'];
           <h2 class="text-xl font-semibold tracking-tight">Installation</h2>
           <app-code-block [code]="'npx fizzy-ui add ' + d.name" label="install command" />
           <p class="text-sm text-muted-foreground">
-            Copies <code class="rounded bg-muted px-1">{{ d.file }}</code> into <code class="rounded bg-muted px-1">src/app/ui/</code>
+            Copies
+            @for (f of copied(); track f; let last = $last) {
+              <code class="rounded bg-muted px-1">{{ f }}</code>{{ last ? '' : ', ' }}
+            }
+            into <code class="rounded bg-muted px-1">src/app/ui/</code>
             and installs what it needs. Run <a routerLink="/installation" class="underline underline-offset-4">init</a> once first.
           </p>
         </section>
@@ -199,6 +203,10 @@ export class ComponentPage {
   protected readonly sized = computed(() => SIZED.has(this.name()));
   protected readonly sizes = resource({ params: () => this.sized() || undefined, loader: () => import('../demos/sizes').then((m) => m.Sizes) });
   protected readonly axeVersion = axe.version;
+  /** The files `add` copies: the item's own, then (data-table) the ones its demo uses. */
+  protected readonly copied = computed(() =>
+    ((registry.items as Record<string, { files: string[] }>)[this.name()]?.files ?? []).map((f) => f.split('/').pop()!),
+  );
   protected readonly testing = computed(() => {
     const doc = this.doc();
     const file = (registry.items as Record<string, { testing?: string[] }>)[doc?.name ?? '']?.testing?.[0];

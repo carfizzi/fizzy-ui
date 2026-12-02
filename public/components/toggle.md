@@ -42,7 +42,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add toggle --harness` also copies `toggle.harness.ts`, an Angular CDK test harness: `FzToggleHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/toggle.harness.ts).
+`npx fizzy-ui add toggle --harness` also copies `toggle.harness.ts` (Angular CDK test harnesses): `FzToggleHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/toggle.harness.ts).
 
 ## Source
 

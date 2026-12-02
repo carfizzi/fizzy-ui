@@ -44,7 +44,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add listbox --harness` also copies `listbox.harness.ts`, an Angular CDK test harness: `FzListboxHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/listbox.harness.ts).
+`npx fizzy-ui add listbox --harness` also copies `listbox.harness.ts` (Angular CDK test harnesses): `FzListboxHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/listbox.harness.ts).
 
 ## Source
 

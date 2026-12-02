@@ -96,7 +96,7 @@ export class App {
 | **Forms** | button, input, textarea, label, field, checkbox, switch, radio-group, slider, select, multiselect, combobox, chips, input-group, toggle, toggle-group, calendar, date-picker |
 | **Overlays** | dialog, alert-dialog, sheet, popover, hover-card, tooltip, menu, context-menu, command, toast |
 | **Navigation** | tabs, menubar, navigation-menu, sidebar, breadcrumb, pagination, stepper, toolbar |
-| **Data** | table, grid, tree, listbox, list-group |
+| **Data** | data-table, table, grid, tree, listbox, list-group |
 | **Layout and feedback** | accordion, collapsible, card, separator, skeleton, avatar, badge, alert, progress, spinner |
 
 ### Forms
@@ -112,6 +112,27 @@ export class App {
 ```
 
 See [Forms](https://carfizzi.github.io/fizzy-ui/forms) in the docs.
+
+### Data table
+
+`npx fizzy-ui add data-table` gives you `fzDataTable`, the table's state as signals (filter, sort, pages, row selection), plus the pieces to draw it with. The markup stays yours:
+
+```ts
+table = fzDataTable({ data: this.payments, pageSize: 10, key: (p) => p.id });
+```
+
+```html
+<input fzInput aria-label="Filter" [value]="table.query()" (input)="table.query.set($any($event.target).value)" />
+<table fzGrid aria-label="Payments" [(sort)]="table.sort">
+  <tr fzGridRow>
+    <th fzGridCell role="columnheader"><button fzGridSort="amount">Amount</button></th>
+  </tr>
+  @for (p of table.rows(); track p.id) { <tr fzGridRow><td fzGridCell>{{ p.amount }}</td></tr> }
+</table>
+<fz-pagination [(page)]="table.page" [pageCount]="table.pageCount()" />
+```
+
+See [Data table](https://carfizzi.github.io/fizzy-ui/components/data-table) for the full example with selection.
 
 `npx fizzy-ui list` prints every name. Each component page in the [docs site](https://carfizzi.github.io/fizzy-ui/) shows a live example, its source, the keyboard interactions and the accessibility notes.
 

@@ -58,7 +58,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add chips --harness` also copies `chips.harness.ts`, an Angular CDK test harness: `FzChipListboxHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/chips.harness.ts).
+`npx fizzy-ui add chips --harness` also copies `chips.harness.ts` (Angular CDK test harnesses): `FzChipListboxHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/chips.harness.ts).
 
 ## Source
 

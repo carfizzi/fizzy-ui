@@ -91,12 +91,13 @@ function item(registry, name) {
   return found;
 }
 
-// The named components, or every one with a file in --path: target path -> registry file, and their dependencies.
+// The named components, or every one whose own file (its first) is in --path: target path -> registry file, and their dependencies.
+// The first file only: data-table also lists grid.ts, pagination.ts…, and having grid.ts must not pull data-table in.
 async function selection() {
   const registry = JSON.parse(await read('registry.json'));
   const chosen = names.length
     ? names
-    : Object.keys(registry.items).filter((n) => registry.items[n].files.some((f) => existsSync(join(opts.path, basename(f)))));
+    : Object.keys(registry.items).filter((n) => existsSync(join(opts.path, basename(registry.items[n].files[0]))));
   const files = new Map();
   const deps = new Set();
   for (const name of chosen) {

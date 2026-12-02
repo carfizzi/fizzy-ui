@@ -56,7 +56,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add toolbar --harness` also copies `toolbar.harness.ts`, an Angular CDK test harness: `FzToolbarHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/toolbar.harness.ts).
+`npx fizzy-ui add toolbar --harness` also copies `toolbar.harness.ts` (Angular CDK test harnesses): `FzToolbarHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/toolbar.harness.ts).
 
 ## Source
 

@@ -38,7 +38,9 @@ describe('docs', () => {
   it('has one page per registry component, pointing at the file add copies', () => {
     expect(DOCS.map((d) => d.name).sort()).toEqual(Object.keys(registry.items).sort());
     const items: Record<string, { files: string[] }> = registry.items;
-    for (const d of DOCS) expect(items[d.name].files).toEqual([`ui/${d.file}`]);
+    // its own file first; data-table also copies the components its demo is built from
+    for (const d of DOCS) expect(items[d.name].files[0]).toBe(`ui/${d.file}`);
+    for (const d of DOCS) if (d.name !== 'data-table') expect(items[d.name].files).toEqual([`ui/${d.file}`]);
   });
 
   it('shell (header, sidebar) has no violations', async () => {
@@ -95,7 +97,8 @@ describe('docs', () => {
     expect(el.querySelector('h1')!.textContent).toBe(DOCS.find((d) => d.name === name)!.title);
     expect(el.querySelector('[role=tabpanel] ng-component')).not.toBeNull(); // the demo, not "Loading…"
     expect(el.textContent).toContain(`npx fizzy-ui add ${name}`);
-    expect(el.querySelector('details code')!.textContent).toContain('export const FZ_');
+    const source = el.querySelector('details code')!.textContent!;
+    if (/@(Component|Directive)\(/.test(source)) expect(source).toContain('export const FZ_'); // not state-only files (data-table)
     // Sized components show one instance per size, each inheriting it from its container.
     const sizes = [...el.querySelectorAll('[data-sizes] > [data-size]')];
     expect(sizes.map((s) => s.getAttribute('data-size'))).toEqual(SIZED.has(name) ? ['xs', 'sm', 'md', 'lg'] : []);

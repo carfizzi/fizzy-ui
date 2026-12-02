@@ -46,7 +46,7 @@ export class Demo {}
 
 ## Testing
 
-`npx fizzy-ui add dialog --harness` also copies `dialog.harness.ts`, an Angular CDK test harness: `FzDialogHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/dialog.harness.ts). It renders in a global overlay: load it with `TestbedHarnessEnvironment.documentRootLoader(fixture)`.
+`npx fizzy-ui add dialog --harness` also copies `dialog.harness.ts` (Angular CDK test harnesses): `FzDialogHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/dialog.harness.ts). It renders in a global overlay: load it with `TestbedHarnessEnvironment.documentRootLoader(fixture)`.
 
 ## Source
 

@@ -49,7 +49,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add select --harness` also copies `select.harness.ts`, an Angular CDK test harness: `FzSelectHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/select.harness.ts).
+`npx fizzy-ui add select --harness` also copies `select.harness.ts` (Angular CDK test harnesses): `FzSelectHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/select.harness.ts).
 
 ## Source
 

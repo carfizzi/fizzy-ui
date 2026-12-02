@@ -65,7 +65,7 @@ export class Demo {}
 
 ## Testing
 
-`npx fizzy-ui add navigation-menu --harness` also copies `navigation-menu.harness.ts`, an Angular CDK test harness: `FzNavigationMenuHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/navigation-menu.harness.ts).
+`npx fizzy-ui add navigation-menu --harness` also copies `navigation-menu.harness.ts` (Angular CDK test harnesses): `FzNavigationMenuHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/navigation-menu.harness.ts).
 
 ## Source
 

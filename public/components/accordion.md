@@ -38,7 +38,7 @@ export class Demo {}
 
 ## Testing
 
-`npx fizzy-ui add accordion --harness` also copies `accordion.harness.ts`, an Angular CDK test harness: `FzAccordionHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/accordion.harness.ts).
+`npx fizzy-ui add accordion --harness` also copies `accordion.harness.ts` (Angular CDK test harnesses): `FzAccordionHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/accordion.harness.ts).
 
 ## Source
 

@@ -45,7 +45,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add combobox --harness` also copies `combobox.harness.ts`, an Angular CDK test harness: `FzComboboxHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/combobox.harness.ts).
+`npx fizzy-ui add combobox --harness` also copies `combobox.harness.ts` (Angular CDK test harnesses): `FzComboboxHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/combobox.harness.ts).
 
 ## Source
 

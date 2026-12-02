@@ -214,6 +214,25 @@ export const DOCS: ComponentDoc[] = [
     a11y: ['Make the area focusable (tabindex="0") so keyboard users can open the menu too.'],
   },
   {
+    name: 'data-table',
+    harness: 'FzGridHarness',
+    title: 'Data table',
+    description: 'A grid with filter, sortable columns, pages and row selection, from signals you own.',
+    file: 'data-table.ts',
+    load: () => all(import('./demos/data-table'), import('./demos/data-table', { with: { loader: 'text' } }), import('../../registry/ui/data-table', { with: { loader: 'text' } })),
+    keyboard: [
+      ['Tab', 'Filter field, then the table (one stop), then the pages'],
+      ['← → ↑ ↓', 'Move between cells'],
+      ['Enter / Space on a sort button', 'Sort by that column'],
+      ['Space on a checkbox', 'Select the row (in the header: the whole page)'],
+    ],
+    a11y: [
+      'fzDataTable is only state (signals): the markup is yours, here fzGrid, fz-pagination, fzCheckbox and fzInput, which add copies alongside it.',
+      'The result and selection counts are a polite live region, so filtering is announced; selected rows also have aria-selected.',
+      'Label the filter field and every checkbox; the header checkbox is mixed while part of the page is selected.',
+    ],
+  },
+  {
     name: 'date-picker',
     harness: 'FzDatePickerHarness',
     title: 'Date picker',

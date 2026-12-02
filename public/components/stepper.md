@@ -62,7 +62,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add stepper --harness` also copies `stepper.harness.ts`, an Angular CDK test harness: `FzStepperHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/stepper.harness.ts).
+`npx fizzy-ui add stepper --harness` also copies `stepper.harness.ts` (Angular CDK test harnesses): `FzStepperHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/stepper.harness.ts).
 
 ## Source
 

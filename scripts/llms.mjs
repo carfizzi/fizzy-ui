@@ -24,7 +24,7 @@ function component(doc, registry, sized) {
     '',
     `> ${doc.description}`,
     '',
-    `\`npx fizzy-ui add ${doc.name}\` copies \`${doc.file}\` into \`src/app/ui/\`${deps}.` +
+    `\`npx fizzy-ui add ${doc.name}\` copies ${item.files.map((f) => `\`${basename(f)}\``).join(', ')} into \`src/app/ui/\`${deps}.` +
       (shared.length ? ` The same file holds ${shared.join(', ')}.` : ''),
   ];
   if (sized) lines.push('', 'Sizes: `size="xs|sm|md|lg"` on it, or `data-size` on any container (default `md`).');
@@ -32,9 +32,9 @@ function component(doc, registry, sized) {
   if (doc.keyboard) lines.push('', '## Keyboard', '', '| Key | Action |', '|---|---|', ...doc.keyboard.map(([k, a]) => `| ${cell(k)} | ${cell(a)} |`));
   if (doc.a11y) lines.push('', '## Accessibility', '', ...doc.a11y.map((n) => `- ${n}`));
   if (doc.harness) {
-    const file = basename(item.testing[0]);
+    const files = item.testing.map((f) => `\`${basename(f)}\``).join(', ');
     lines.push('', '## Testing', '',
-      `\`npx fizzy-ui add ${doc.name} --harness\` also copies \`${file}\`, an Angular CDK test harness: \`${doc.harness}\` (methods documented in ${RAW}registry/${item.testing[0]}).` +
+      `\`npx fizzy-ui add ${doc.name} --harness\` also copies ${files} (Angular CDK test harnesses): \`${doc.harness}\` (methods documented in ${RAW}registry/${item.testing[0]}).` +
         (['FzDialogHarness', 'FzToastHarness'].includes(doc.harness) ? ' It renders in a global overlay: load it with `TestbedHarnessEnvironment.documentRootLoader(fixture)`.' : ''));
   }
   lines.push('', '## Source', '', `${RAW}registry/ui/${doc.file} (the file \`add\` copies; its doc comments describe the inputs)`, '');
@@ -48,7 +48,7 @@ function index(docs) {
     `> ${pkg.description} Angular ${pkg.version.split('.')[0]}, Tailwind CSS v4, keyboard and ARIA from @angular/aria and the CDK.`,
     '',
     'A CLI copies each component\'s source into the app (`src/app/ui/`); the user owns and edits it. Setup:',
-    '`npx fizzy-ui init` once (theme, Tailwind), then `npx fizzy-ui add <name...>`. Each file exports `FZ_<NAME>` for `imports`.',
+    '`npx fizzy-ui init` once (theme, Tailwind), then `npx fizzy-ui add <name...>`. Each component file exports `FZ_<NAME>` for `imports`.',
     '',
     '- Values bind two-way: `[(value)]`, `[(open)]`, `[(selectedTab)]`. Form controls also work with `[formField]`, `[formControl]` and `[(ngModel)]`; put them in `<div fzField>` with `<label fzLabel>` and an `@if`\'d `<p fzFieldError>`.',
     '- Sizes `xs|sm|md|lg`: the `size` input, or `data-size` on a container.',

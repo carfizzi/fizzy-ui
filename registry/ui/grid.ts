@@ -140,4 +140,17 @@ export class FzGridSort {
   }
 }
 
-export const FZ_GRID = [FzGrid, FzGridRow, FzGridCell, FzGridCellInput, FzGridSort] as const;
+/**
+ * Any other control in a cell, unstyled: `<td fzGridCell><input type="checkbox" fzCheckbox fzGridCellWidget aria-label="…"></td>`.
+ * It takes the cell's focus; `widgetType` as on `fzGridCellInput` (default `simple`: keys reach the control).
+ */
+@Directive({
+  selector: '[fzGridCellWidget]',
+  hostDirectives: [
+    { directive: GridCellWidget, inputs: ['widgetType', 'disabled', 'focusTarget'], outputs: ['activated', 'deactivated'] },
+  ],
+  host: { ngGridCellWidget: '' }, // see ngGridCell above
+})
+export class FzGridCellWidget {}
+
+export const FZ_GRID = [FzGrid, FzGridRow, FzGridCell, FzGridCellInput, FzGridCellWidget, FzGridSort] as const;

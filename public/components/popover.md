@@ -42,7 +42,7 @@ export class Demo {}
 
 ## Testing
 
-`npx fizzy-ui add popover --harness` also copies `popover.harness.ts`, an Angular CDK test harness: `FzPopoverHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/popover.harness.ts).
+`npx fizzy-ui add popover --harness` also copies `popover.harness.ts` (Angular CDK test harnesses): `FzPopoverHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/popover.harness.ts).
 
 ## Source
 

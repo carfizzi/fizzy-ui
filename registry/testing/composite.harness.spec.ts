@@ -5,6 +5,7 @@ import { Demo as ListboxDemo } from '../../src/app/demos/listbox';
 import { Demo as ToolbarDemo } from '../../src/app/demos/toolbar';
 import { Demo as TreeDemo } from '../../src/app/demos/tree';
 import { Demo as GridDemo } from '../../src/app/demos/grid';
+import { Demo as DataTableDemo } from '../../src/app/demos/data-table';
 import { Demo as CollapsibleDemo } from '../../src/app/demos/collapsible';
 import { Demo as CommandDemo } from '../../src/app/demos/command';
 import { Demo as StepperDemo } from '../../src/app/demos/stepper';
@@ -14,6 +15,7 @@ import { FzListboxHarness } from './listbox.harness';
 import { FzToolbarHarness } from './toolbar.harness';
 import { FzTreeHarness } from './tree.harness';
 import { FzGridHarness } from './grid.harness';
+import { FzPaginationHarness } from './pagination.harness';
 import { FzCollapsibleHarness } from './collapsible.harness';
 import { FzCommandHarness } from './command.harness';
 import { FzStepperHarness } from './stepper.harness';
@@ -86,6 +88,38 @@ describe('composite widget harnesses', () => {
     await name.sort();
     expect(await name.getSortDirection()).toBe('descending');
     expect((await team.getCellTexts()).slice(1).map((row) => row[0])).toEqual(['Grace', 'Alan', 'Ada']);
+  });
+
+  it('data-table: FzGridHarness and FzPaginationHarness on the data table demo', async () => {
+    const { loader, text, fixture } = load(DataTableDemo);
+    const payments = await loader.getHarness(FzGridHarness.with({ label: 'Payments' }));
+    const pages = await loader.getHarness(FzPaginationHarness);
+    const names = async () => (await payments.getCellTexts()).slice(1).map((row) => row[1]);
+    expect((await names()).length).toBe(5);
+    expect(text()).toContain('0 selected, 24 of 24 shown');
+
+    await (await payments.getCell(0, 1)).sort();
+    expect(await (await payments.getCell(0, 1)).getSortDirection()).toBe('ascending');
+    expect(await names()).toEqual(['Ada Byron', 'Ada Byron', 'Alan Turing', 'Alan Turing', 'Barbara Liskov']);
+    await pages.goToPage(5);
+    expect(await names()).toEqual(['Radia Perlman', 'Radia Perlman', 'Tim Berners-Lee', 'Tim Berners-Lee']);
+
+    const el = fixture.nativeElement as HTMLElement;
+    const filter = el.querySelector<HTMLInputElement>('input[type=search]')!;
+    filter.value = 'grace';
+    filter.dispatchEvent(new Event('input'));
+    expect(await pages.getCurrentPage()).toBe(1); // a new query starts over
+    expect(await names()).toEqual(['Grace Hopper', 'Grace Hopper']);
+    el.querySelector<HTMLInputElement>('th input[type=checkbox]')!.click();
+    await fixture.whenStable();
+    expect(text()).toContain('2 selected, 2 of 24 shown');
+    expect(el.querySelectorAll('tr[aria-selected=true]').length).toBe(2);
+
+    filter.value = 'nobody';
+    filter.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(await names()).toEqual([undefined]); // the one "No results." cell
+    expect(text()).toContain('No results.');
   });
 
   it('FzCollapsibleHarness', async () => {

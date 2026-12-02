@@ -42,7 +42,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add calendar --harness` also copies `calendar.harness.ts`, an Angular CDK test harness: `FzCalendarHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/calendar.harness.ts).
+`npx fizzy-ui add calendar --harness` also copies `calendar.harness.ts` (Angular CDK test harnesses): `FzCalendarHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/calendar.harness.ts).
 
 ## Source
 

@@ -60,7 +60,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add sidebar --harness` also copies `sidebar.harness.ts`, an Angular CDK test harness: `FzSidebarHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/sidebar.harness.ts).
+`npx fizzy-ui add sidebar --harness` also copies `sidebar.harness.ts` (Angular CDK test harnesses): `FzSidebarHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/sidebar.harness.ts).
 
 ## Source
 

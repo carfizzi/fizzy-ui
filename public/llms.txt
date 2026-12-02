@@ -3,7 +3,7 @@
 > shadcn-style Angular components built on @angular/aria. Copy the source, own the code. Angular 22, Tailwind CSS v4, keyboard and ARIA from @angular/aria and the CDK.
 
 A CLI copies each component's source into the app (`src/app/ui/`); the user owns and edits it. Setup:
-`npx fizzy-ui init` once (theme, Tailwind), then `npx fizzy-ui add <name...>`. Each file exports `FZ_<NAME>` for `imports`.
+`npx fizzy-ui init` once (theme, Tailwind), then `npx fizzy-ui add <name...>`. Each component file exports `FZ_<NAME>` for `imports`.
 
 - Values bind two-way: `[(value)]`, `[(open)]`, `[(selectedTab)]`. Form controls also work with `[formField]`, `[formControl]` and `[(ngModel)]`; put them in `<div fzField>` with `<label fzLabel>` and an `@if`'d `<p fzFieldError>`.
 - Sizes `xs|sm|md|lg`: the `size` input, or `data-size` on a container.
@@ -37,6 +37,7 @@ A CLI copies each component's source into the app (`src/app/ui/`); the user owns
 - [Combobox](https://carfizzi.github.io/fizzy-ui/components/combobox.md): Autocomplete on your own text input.
 - [Command](https://carfizzi.github.io/fizzy-ui/components/command.md): A searchable list of commands, the core of a ⌘K palette.
 - [Context menu](https://carfizzi.github.io/fizzy-ui/components/context-menu.md): A menu that opens on right click or the keyboard context-menu shortcut.
+- [Data table](https://carfizzi.github.io/fizzy-ui/components/data-table.md): A grid with filter, sortable columns, pages and row selection, from signals you own.
 - [Date picker](https://carfizzi.github.io/fizzy-ui/components/date-picker.md): A button that opens a calendar.
 - [Dialog](https://carfizzi.github.io/fizzy-ui/components/dialog.md): A modal window over the page, opened from an ng-template.
 - [Empty](https://carfizzi.github.io/fizzy-ui/components/empty.md): What to show when there is nothing here yet.

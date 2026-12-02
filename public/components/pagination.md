@@ -40,7 +40,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add pagination --harness` also copies `pagination.harness.ts`, an Angular CDK test harness: `FzPaginationHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/pagination.harness.ts).
+`npx fizzy-ui add pagination --harness` also copies `pagination.harness.ts` (Angular CDK test harnesses): `FzPaginationHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/pagination.harness.ts).
 
 ## Source
 

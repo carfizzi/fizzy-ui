@@ -24,6 +24,7 @@
     "toolbar": { "files": ["ui/toolbar.ts"], "testing": ["testing/toolbar.harness.ts"], "dependencies": ["@angular/aria", "@angular/cdk"] },
     "tree": { "files": ["ui/tree.ts"], "testing": ["testing/tree.harness.ts"], "dependencies": ["@angular/aria", "@angular/cdk"] },
     "grid": { "files": ["ui/grid.ts"], "testing": ["testing/grid.harness.ts"], "dependencies": ["@angular/aria", "@angular/cdk"] },
+    "data-table": { "files": ["ui/data-table.ts", "ui/grid.ts", "ui/pagination.ts", "ui/checkbox.ts", "ui/input.ts"], "testing": ["testing/grid.harness.ts", "testing/pagination.harness.ts"], "dependencies": ["@angular/aria", "@angular/cdk"] },
     "checkbox": { "files": ["ui/checkbox.ts"], "dependencies": [] },
     "switch": { "files": ["ui/switch.ts"], "dependencies": [] },
     "radio-group": { "files": ["ui/radio-group.ts"], "dependencies": [] },

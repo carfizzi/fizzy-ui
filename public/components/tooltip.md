@@ -32,7 +32,7 @@ export class Demo {}
 
 ## Testing
 
-`npx fizzy-ui add tooltip --harness` also copies `tooltip.harness.ts`, an Angular CDK test harness: `FzTooltipHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/tooltip.harness.ts).
+`npx fizzy-ui add tooltip --harness` also copies `tooltip.harness.ts` (Angular CDK test harnesses): `FzTooltipHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/tooltip.harness.ts).
 
 ## Source
 

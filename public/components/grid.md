@@ -83,7 +83,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add grid --harness` also copies `grid.harness.ts`, an Angular CDK test harness: `FzGridHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/grid.harness.ts).
+`npx fizzy-ui add grid --harness` also copies `grid.harness.ts` (Angular CDK test harnesses): `FzGridHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/grid.harness.ts).
 
 ## Source
 

@@ -62,7 +62,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add input-otp --harness` also copies `input-otp.harness.ts`, an Angular CDK test harness: `FzInputOtpHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/input-otp.harness.ts).
+`npx fizzy-ui add input-otp --harness` also copies `input-otp.harness.ts` (Angular CDK test harnesses): `FzInputOtpHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/input-otp.harness.ts).
 
 ## Source
 

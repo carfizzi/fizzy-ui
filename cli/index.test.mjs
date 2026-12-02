@@ -158,6 +158,19 @@ test('diff: up to date, or a git diff from your file to the registry; only compo
   assert.match(run(project(), 'diff').stdout, /no fizzy-ui components/);
 });
 
+test('an item with several files: add copies them all; update without names only follows items whose own file you have', () => {
+  const dir = project();
+  assert.equal(run(dir, 'add', 'data-table').status, 0);
+  for (const f of ['data-table', 'grid', 'pagination', 'checkbox', 'input']) assert.ok(existsSync(join(dir, `src/app/ui/${f}.ts`)), f);
+
+  const other = project();
+  run(other, 'add', 'grid');
+  const out = run(other, 'update');
+  assert.equal(out.status, 0, out.stderr);
+  assert.ok(!existsSync(join(other, 'src/app/ui/data-table.ts')), 'having grid.ts does not pull data-table in');
+  assert.ok(!existsSync(join(other, 'src/app/ui/pagination.ts')));
+});
+
 test('update: replaces an untouched file, keeps your edits when the registry has none, merges both', () => {
   const reg = fakeRegistry(lines('one', 'two', 'three', 'four', 'five'));
   const dir = project();

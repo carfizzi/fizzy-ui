@@ -52,7 +52,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add command --harness` also copies `command.harness.ts`, an Angular CDK test harness: `FzCommandHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/command.harness.ts).
+`npx fizzy-ui add command --harness` also copies `command.harness.ts` (Angular CDK test harnesses): `FzCommandHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/command.harness.ts).
 
 ## Source
 

@@ -149,7 +149,7 @@ In priority order. Each one needs the usual four pieces (file, `registry.json`, 
 
 ## Phase 10: big pieces
 
-- [ ] **Data table**: grid + sorting, filters, pagination, row selection (see the open sorting item in Phase 5)
+- [x] **Data table**: `fzDataTable()` in `data-table.ts`, state only (signals: query, sort, page, pageSize, selection; filtered/rows/pageCount/selectedRows/allSelected/someSelected), the markup is the user's; the registry item also copies grid, pagination, checkbox and input. Page back to 1 on query/sort/size change, clamped when rows go away; selection by `key`. `fzGridCellWidget` (unstyled cell widget) for the checkboxes. CLI: `update`/`diff` without names follow an item only through its own (first) file. Checked in Chrome: keyboard (one Tab stop, Space on checkboxes, header mixed), mouse, pages, empty state
 - [ ] **Blocks** (composed pages installable with `add`): login, settings, dashboard with sidebar, table with filters
 - [ ] **`ng add fizzy-ui`** next to `init` (the schematic runs the same setup)
 

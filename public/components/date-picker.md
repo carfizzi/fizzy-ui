@@ -55,7 +55,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add date-picker --harness` also copies `calendar.harness.ts`, an Angular CDK test harness: `FzDatePickerHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/calendar.harness.ts).
+`npx fizzy-ui add date-picker --harness` also copies `calendar.harness.ts` (Angular CDK test harnesses): `FzDatePickerHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/calendar.harness.ts).
 
 ## Source
 

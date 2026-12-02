@@ -48,7 +48,7 @@ export class Demo {
 
 ## Testing
 
-`npx fizzy-ui add collapsible --harness` also copies `collapsible.harness.ts`, an Angular CDK test harness: `FzCollapsibleHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/collapsible.harness.ts).
+`npx fizzy-ui add collapsible --harness` also copies `collapsible.harness.ts` (Angular CDK test harnesses): `FzCollapsibleHarness` (methods documented in https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/registry/testing/collapsible.harness.ts).
 
 ## Source
 
