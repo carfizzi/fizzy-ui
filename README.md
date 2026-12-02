@@ -32,12 +32,15 @@ npx fizzy-ui add button dialog tabs
 
 - **Accessible by default.** Keyboard, focus and ARIA come from Angular Aria and the CDK, following the WAI-ARIA patterns. Every component has behavior tests, and every demo is checked with axe.
 - **The code is yours.** Like [shadcn/ui](https://ui.shadcn.com), the CLI copies the source into your app. Nothing to upgrade at runtime and no wrapper to fight: change a component by editing its file.
-- **Modern Angular.** Standalone components, signals, zoneless-ready. Two-way bindings with `[(value)]`.
+- **Updates that keep your edits.** Owning the code doesn't mean losing fixes: `npx fizzy-ui update` three-way merges the registry's new version into your edited files, and `diff` shows what changed first. See [Updating](#updating).
+- **Modern Angular.** Standalone components, signals, zoneless-ready, safe with SSR and hydration (the docs site is prerendered). Two-way bindings with `[(value)]`. Right-to-left layouts work out of the box.
 - **Ready for AI assistants.** An MCP server (`npx fizzy-ui mcp`) lets coding agents list, read and add components; [`llms.txt`](https://carfizzi.github.io/fizzy-ui/llms.txt) indexes every component, and each page is also served as Markdown (install command, usage, keyboard, accessibility).
 - **Testable.** `npx fizzy-ui add select --harness` also copies an [Angular CDK test harness](https://material.angular.dev/cdk/test-harnesses/overview) for every interactive component, so your tests drive it like a user: `await (await loader.getHarness(FzSelectHarness)).clickOptions({ text: 'Kiwi' })`.
 - **Works with your forms.** Every control binds with Signal Forms, Reactive Forms or `ngModel`, including value, disabled and touched state, with no ControlValueAccessor. Put it in `fzField` and the error is announced and marks the control `aria-invalid`.
 - **Themeable.** Colors, radius, sizes and motion are CSS variables in one file, with dark mode built in. `npx fizzy-ui init --theme blue` sets a preset (neutral, blue, green, rose, violet, orange), and the [theme editor](https://carfizzi.github.io/fizzy-ui/theming) builds your own; every preset meets WCAG AA contrast, checked by the tests.
 - **Motion that feels native.** Spring animations in the style of Apple's guidelines, replaced by fades when the user asks for Reduce Motion.
+- **From components to pages.** A [data table](https://carfizzi.github.io/fizzy-ui/components/data-table) (filter, sort, pages, row selection, as signals) and [blocks](https://carfizzi.github.io/fizzy-ui/components/dashboard-block): login, settings, dashboard and a filtered table, copied with everything they use.
+- **Nothing but Angular.** The files you copy import only `@angular/*` (and each other), the CLI has zero dependencies, and every release is published from CI with npm provenance.
 
 ## Requirements
 
@@ -98,6 +101,7 @@ export class App {
 | **Navigation** | tabs, menubar, navigation-menu, sidebar, breadcrumb, pagination, stepper, toolbar |
 | **Data** | data-table, table, grid, tree, listbox, list-group |
 | **Layout and feedback** | accordion, collapsible, card, separator, skeleton, avatar, badge, alert, progress, spinner |
+| **Blocks** | login-block, settings-block, dashboard-block, table-block |
 
 ### Forms
 
