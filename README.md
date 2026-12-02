@@ -30,7 +30,7 @@ npx fizzy-ui add button dialog tabs
 
 ## Why fizzy-ui
 
-- **Accessible by default.** Keyboard, focus and ARIA come from Angular Aria and the CDK, following the WAI-ARIA patterns. Every component has behavior tests, and every demo is checked with axe.
+- **Accessible by default, and checked.** Keyboard, focus and ARIA come from Angular Aria and the CDK, following the WAI-ARIA patterns. Every component has tests for its keyboard and ARIA behavior; [axe-core](https://github.com/dequelabs/axe-core) runs on every docs page and example, with menus, dialogs and popups open too, and the site is not deployed while it finds a violation. Every color preset meets WCAG AA contrast, motion turns into fades under Reduce Motion, and each component page lists its keys, roles and ARIA attributes.
 - **The code is yours.** Like [shadcn/ui](https://ui.shadcn.com), the CLI copies the source into your app. Nothing to upgrade at runtime and no wrapper to fight: change a component by editing its file.
 - **Updates that keep your edits.** Owning the code doesn't mean losing fixes: `npx fizzy-ui update` three-way merges the registry's new version into your edited files, and `diff` shows what changed first. See [Updating](#updating).
 - **Modern Angular.** Standalone components, signals, zoneless-ready, safe with SSR and hydration (the docs site is prerendered). Two-way bindings with `[(value)]`. Right-to-left layouts work out of the box.
