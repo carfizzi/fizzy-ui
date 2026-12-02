@@ -13,6 +13,8 @@ export interface ComponentDoc {
   a11y?: string[];
   /** CDK test harness class, in the registry item's `testing` file (`add <name> --harness`). */
   harness?: string;
+  /** A block: a whole page built from components (listed under Blocks, shown in a page-sized frame). */
+  block?: true;
 }
 
 // Text imports go through Angular's `loader: 'text'` import attribute; TypeScript still types them as the module.
@@ -634,5 +636,54 @@ export const DOCS: ComponentDoc[] = [
     load: () => all(import('./demos/tree'), import('./demos/tree', { with: { loader: 'text' } }), import('../../registry/ui/tree', { with: { loader: 'text' } })),
     keyboard: [['↓ / ↑', 'Move through visible items'], ['→', 'Expand, or move to the first child'], ['←', 'Collapse, or move to the parent'], ['Enter / Space', 'Select'], ['Type', 'Jump to an item by label']],
     a11y: ['Give the tree an aria-label.'],
+  },
+  {
+    name: 'login-block',
+    block: true,
+    title: 'Login',
+    description: 'A sign-in page: email, password and remember me, validated with Signal Forms.',
+    file: 'login-block.ts',
+    load: () => all(import('./demos/login-block'), import('./demos/login-block', { with: { loader: 'text' } }), import('../../registry/ui/login-block', { with: { loader: 'text' } })),
+    a11y: [
+      'Every field has a label and the right autocomplete, so password managers fill it.',
+      'Errors appear after leaving a field or sending the form, are announced (role="alert") and mark the field aria-invalid.',
+    ],
+  },
+  {
+    name: 'settings-block',
+    block: true,
+    title: 'Settings',
+    description: 'An account settings page: profile and notifications in one form, saved with a toast.',
+    file: 'settings-block.ts',
+    load: () => all(import('./demos/settings-block'), import('./demos/settings-block', { with: { loader: 'text' } }), import('../../registry/ui/settings-block', { with: { loader: 'text' } })),
+    a11y: [
+      'Each section is a region named by its heading; switches are labelled and described by their field.',
+      'Saving is confirmed with a toast, which screen readers announce.',
+    ],
+  },
+  {
+    name: 'dashboard-block',
+    block: true,
+    title: 'Dashboard',
+    description: 'An app dashboard: collapsible sidebar, header, stat cards and a table of recent orders.',
+    file: 'dashboard-block.ts',
+    load: () => all(import('./demos/dashboard-block'), import('./demos/dashboard-block', { with: { loader: 'text' } }), import('../../registry/ui/dashboard-block', { with: { loader: 'text' } })),
+    a11y: [
+      'The sidebar is a column on wide screens and a modal drawer on phones (focus moves in, Escape closes it).',
+      'The current page has aria-current="page" and names the header (h1).',
+      'The content is a div: the main landmark belongs to your app shell around the router outlet.',
+    ],
+  },
+  {
+    name: 'table-block',
+    block: true,
+    title: 'Table with filters',
+    description: 'A task list: search, status and priority filters, sorting, pages, row selection and a bulk action.',
+    file: 'table-block.ts',
+    load: () => all(import('./demos/table-block'), import('./demos/table-block', { with: { loader: 'text' } }), import('../../registry/ui/table-block', { with: { loader: 'text' } })),
+    a11y: [
+      'The filters are a labelled group; the result count is a live region, so filtering is announced.',
+      'The table is a grid: one Tab stop, arrows between cells, Space on a checkbox selects the row.',
+    ],
   },
 ];

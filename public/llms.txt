@@ -79,6 +79,15 @@ A CLI copies each component's source into the app (`src/app/ui/`); the user owns
 - [Tooltip](https://carfizzi.github.io/fizzy-ui/components/tooltip.md): A short hint on hover or keyboard focus.
 - [Tree](https://carfizzi.github.io/fizzy-ui/components/tree.md): A hierarchical list that expands and collapses.
 
+## Blocks
+
+Whole pages built from the components; `add` copies the block and every component it uses.
+
+- [Login](https://carfizzi.github.io/fizzy-ui/components/login-block.md): A sign-in page: email, password and remember me, validated with Signal Forms.
+- [Settings](https://carfizzi.github.io/fizzy-ui/components/settings-block.md): An account settings page: profile and notifications in one form, saved with a toast.
+- [Dashboard](https://carfizzi.github.io/fizzy-ui/components/dashboard-block.md): An app dashboard: collapsible sidebar, header, stat cards and a table of recent orders.
+- [Table with filters](https://carfizzi.github.io/fizzy-ui/components/table-block.md): A task list: search, status and priority filters, sorting, pages, row selection and a bulk action.
+
 ## Optional
 
 - [Source code](https://github.com/carfizzi/fizzy-ui): the registry (`registry/ui/*.ts`) is what `add` copies

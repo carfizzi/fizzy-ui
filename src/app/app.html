@@ -45,6 +45,12 @@
         <a [routerLink]="['/components', d.name]" routerLinkActive="bg-accent font-medium text-accent-foreground" ariaCurrentWhenActive="page" class="rounded-md px-2 py-1.5 hover:bg-accent/60">{{ d.title }}</a>
       }
     </div>
+    <div class="flex flex-col gap-1">
+      <h2 class="px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Blocks</h2>
+      @for (d of blocks; track d.name) {
+        <a [routerLink]="['/components', d.name]" routerLinkActive="bg-accent font-medium text-accent-foreground" ariaCurrentWhenActive="page" class="rounded-md px-2 py-1.5 hover:bg-accent/60">{{ d.title }}</a>
+      }
+    </div>
   </div>
 </ng-template>
 
@@ -65,6 +71,11 @@
     </fz-command-group>
     <fz-command-group heading="Components">
       @for (d of docs; track d.name) {
+        <fz-command-item [value]="'/components/' + d.name" [label]="d.title" [keywords]="[d.name, d.description]" />
+      }
+    </fz-command-group>
+    <fz-command-group heading="Blocks">
+      @for (d of blocks; track d.name) {
         <fz-command-item [value]="'/components/' + d.name" [label]="d.title" [keywords]="[d.name, d.description]" />
       }
     </fz-command-group>

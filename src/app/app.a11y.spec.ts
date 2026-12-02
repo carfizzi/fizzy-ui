@@ -38,9 +38,9 @@ describe('docs', () => {
   it('has one page per registry component, pointing at the file add copies', () => {
     expect(DOCS.map((d) => d.name).sort()).toEqual(Object.keys(registry.items).sort());
     const items: Record<string, { files: string[] }> = registry.items;
-    // its own file first; data-table also copies the components its demo is built from
+    // its own file first; data-table and blocks also copy the components they are built from
     for (const d of DOCS) expect(items[d.name].files[0]).toBe(`ui/${d.file}`);
-    for (const d of DOCS) if (d.name !== 'data-table') expect(items[d.name].files).toEqual([`ui/${d.file}`]);
+    for (const d of DOCS) if (!d.block && d.name !== 'data-table') expect(items[d.name].files).toEqual([`ui/${d.file}`]);
   });
 
   it('shell (header, sidebar) has no violations', async () => {

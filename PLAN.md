@@ -150,7 +150,7 @@ In priority order. Each one needs the usual four pieces (file, `registry.json`, 
 ## Phase 10: big pieces
 
 - [x] **Data table**: `fzDataTable()` in `data-table.ts`, state only (signals: query, sort, page, pageSize, selection; filtered/rows/pageCount/selectedRows/allSelected/someSelected), the markup is the user's; the registry item also copies grid, pagination, checkbox and input. Page back to 1 on query/sort/size change, clamped when rows go away; selection by `key`. `fzGridCellWidget` (unstyled cell widget) for the checkboxes. CLI: `update`/`diff` without names follow an item only through its own (first) file. Checked in Chrome: keyboard (one Tab stop, Space on checkboxes, header mixed), mouse, pages, empty state
-- [ ] **Blocks** (composed pages installable with `add`): login, settings, dashboard with sidebar, table with filters
+- [x] **Blocks** (composed pages installable with `add`): `login-block` (Signal Forms), `settings-block` (one form, toast), `dashboard-block` (sidebar, stat cards, orders table), `table-block` (fzDataTable + status/priority filters, bulk action). Each lives in `registry/ui/` and imports its sibling components (`./button`); its item lists them, checked by a CLI test. Docs: a Blocks group (sidebar, search, llms.txt), previews in a page-sized frame (40rem, `h-svh`/`min-h-svh` mapped to the frame). Checked in Chrome: validation, save + toast, sidebar collapse and nav, filters with the real select, bulk action keeps focus
 - [ ] **`ng add fizzy-ui`** next to `init` (the schematic runs the same setup)
 
 Order inside a phase is the order to do them. Hard dependencies: forms before the agent bridge, llms.txt before MCP, data table before blocks.

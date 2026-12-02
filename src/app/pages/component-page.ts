@@ -32,7 +32,15 @@ const ROOT_HARNESSES = ['FzDialogHarness', 'FzToastHarness'];
           <div fzTabPanel value="preview">
             <ng-template ngTabContent>
               <!-- The demo host gets the full width and centers its content, so w-full demos (accordion, card) don't shrink to their text. -->
-              <div #demoHost class="flex min-h-48 items-center justify-center rounded-md border p-6 sm:p-10 [&>*]:flex [&>*]:w-full [&>*]:justify-center">
+              <!-- A block is a page: a page-sized frame, where its full-viewport height (h-svh, min-h-svh) becomes the frame's. -->
+              <div
+                #demoHost
+                [class]="
+                  d.block
+                    ? 'h-[40rem] overflow-auto rounded-md border [&>*]:block [&>*]:h-full [&_.h-svh]:h-full! [&_.min-h-svh]:min-h-full!'
+                    : 'flex min-h-48 items-center justify-center rounded-md border p-6 sm:p-10 [&>*]:flex [&>*]:w-full [&>*]:justify-center'
+                "
+              >
                 @if (files.hasValue()) {
                   <ng-container *ngComponentOutlet="files.value()[0]" />
                 } @else if (files.error()) {

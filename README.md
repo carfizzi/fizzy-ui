@@ -134,6 +134,20 @@ table = fzDataTable({ data: this.payments, pageSize: 10, key: (p) => p.id });
 
 See [Data table](https://carfizzi.github.io/fizzy-ui/components/data-table) for the full example with selection.
 
+### Blocks
+
+Whole pages built from the components, to start from and edit: `login-block`, `settings-block`, `dashboard-block` (sidebar, stat cards, recent orders) and `table-block` (a task list with filters). `add` copies the block and every component it uses:
+
+```sh
+npx fizzy-ui add dashboard-block
+```
+
+```ts
+{ path: '', component: FzDashboardBlock }
+```
+
+Previews are in the docs, under [Blocks](https://carfizzi.github.io/fizzy-ui/components/dashboard-block).
+
 `npx fizzy-ui list` prints every name. Each component page in the [docs site](https://carfizzi.github.io/fizzy-ui/) shows a live example, its source, the keyboard interactions and the accessibility notes.
 
 ## CLI

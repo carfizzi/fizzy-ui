@@ -158,6 +158,13 @@ test('diff: up to date, or a git diff from your file to the registry; only compo
   assert.match(run(project(), 'diff').stdout, /no fizzy-ui components/);
 });
 
+test('registry: every file an item copies has the files it imports (./x) in the same item', () => {
+  const { items } = JSON.parse(read(registry, 'registry.json'));
+  for (const [name, item] of Object.entries(items))
+    for (const file of item.files)
+      for (const [, dep] of read(registry, file).matchAll(/from '\.\/([\w-]+)'/g)) assert.ok(item.files.includes(`ui/${dep}.ts`), `${name}: ${file} imports ./${dep}`);
+});
+
 test('an item with several files: add copies them all; update without names only follows items whose own file you have', () => {
   const dir = project();
   assert.equal(run(dir, 'add', 'data-table').status, 0);

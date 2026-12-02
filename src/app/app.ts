@@ -18,7 +18,8 @@ import { Logo } from './logo';
   host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class App {
-  protected readonly docs = DOCS;
+  protected readonly docs = DOCS.filter((d) => !d.block);
+  protected readonly blocks = DOCS.filter((d) => d.block);
   /** The CLI version this site documents (cli/package.json, bumped by npm run release). */
   protected readonly version = cli.version;
   protected readonly guides = [
