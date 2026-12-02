@@ -1,6 +1,6 @@
 # Grid
 
-> A data table with cell navigation, selection and editable cells.
+> A data table with cell navigation, selection, sortable columns and editable cells.
 
 `npx fizzy-ui add grid` copies `grid.ts` into `src/app/ui/` and installs `@angular/aria`, `@angular/cdk`.
 
@@ -8,20 +8,20 @@
 
 ```ts
 import { Component, computed, signal } from '@angular/core';
-import { FZ_GRID } from './ui/grid';
+import { FZ_GRID, FzSort } from './ui/grid';
 
 @Component({
   imports: [FZ_GRID],
   template: `
     <div class="flex w-full max-w-md flex-col gap-2">
       <div class="rounded-md border">
-        <table fzGrid aria-label="Team" [enableSelection]="true" selectionMode="explicit">
+        <table fzGrid aria-label="Team" [enableSelection]="true" selectionMode="explicit" [(sort)]="sort">
           <tr fzGridRow>
-            <th fzGridCell role="columnheader">Name</th>
-            <th fzGridCell role="columnheader">Role</th>
-            <th fzGridCell role="columnheader">City (editable)</th>
+            <th fzGridCell role="columnheader" [selectable]="false"><button fzGridSort="name">Name</button></th>
+            <th fzGridCell role="columnheader" [selectable]="false"><button fzGridSort="role">Role</button></th>
+            <th fzGridCell role="columnheader" [selectable]="false">City (editable)</th>
           </tr>
-          @for (person of people(); track person.name) {
+          @for (person of sorted(); track person.name) {
             <tr fzGridRow class="last:border-b-0">
               <td fzGridCell>{{ person.name }}</td>
               <td fzGridCell [disabled]="person.role === 'Retired'">{{ person.role }}</td>
@@ -48,6 +48,14 @@ export class Demo {
     { name: 'Grace', role: 'Admiral', city: 'Arlington' },
     { name: 'Alan', role: 'Retired', city: 'Wilmslow' },
   ]);
+  protected readonly sort = signal<FzSort | undefined>(undefined);
+  protected readonly sorted = computed(() => {
+    const sort = this.sort();
+    if (!sort) return this.people();
+    const key = sort.column as 'name' | 'role';
+    const dir = sort.direction === 'ascending' ? 1 : -1;
+    return [...this.people()].sort((a, b) => a[key].localeCompare(b[key]) * dir);
+  });
   protected readonly cities = computed(() => this.people().map((p) => p.city).join(', '));
   protected setCity(name: string, city: string) {
     this.people.update((list) => list.map((p) => (p.name === name ? { ...p, city } : p)));
@@ -65,11 +73,13 @@ export class Demo {
 | Space | Select the cell |
 | Enter / typing | Start editing an editable cell |
 | Enter / Escape | Stop editing |
+| Enter / Space on a sort button | Sort by that column (ascending, descending, unsorted) |
 
 ## Accessibility
 
 - One Tab stop for the whole grid.
 - Give the table an aria-label and each editable input its own label.
+- A sort button is the header cell's widget, so arrows reach it like any cell; the sorted column header has aria-sort.
 
 ## Testing
 

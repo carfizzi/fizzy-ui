@@ -79,6 +79,13 @@ describe('composite widget harnesses', () => {
     expect(await (await team.getCell(3, 1)).isDisabled()).toBe(true);
     await (await team.getCell(1, 2)).setInputValue('Paris');
     expect(text()).toContain('Cities: Paris, Arlington, Wilmslow');
+    const name = await team.getCell(0, 0);
+    await name.sort();
+    expect(await name.getSortDirection()).toBe('ascending');
+    expect((await team.getCellTexts()).slice(1).map((row) => row[0])).toEqual(['Ada', 'Alan', 'Grace']);
+    await name.sort();
+    expect(await name.getSortDirection()).toBe('descending');
+    expect((await team.getCellTexts()).slice(1).map((row) => row[0])).toEqual(['Grace', 'Alan', 'Ada']);
   });
 
   it('FzCollapsibleHarness', async () => {

@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FZ_GRID } from './grid';
+import { FZ_GRID, FzSort } from './grid';
 
 @Component({
   imports: [FZ_GRID],
@@ -121,4 +121,84 @@ describe('FzGrid', () => {
     await press('ArrowLeft');
     expect(document.activeElement).toBe(cell('ada-role'));
   });
+
+  it('sortable headers: the button is the cell widget, aria-sort on the sorted column, Enter cycles asc → desc → none', async () => {
+    const fixture = TestBed.createComponent(SortHost);
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const [name, age] = [...el.querySelectorAll('th')];
+    const button = name.querySelector('button')!;
+    const sorts = () => [name, age].map((th) => th.getAttribute('aria-sort'));
+    const names = () => [...el.querySelectorAll('td:first-child')].map((td) => td.textContent!.trim());
+    expect(sorts()).toEqual([null, 'descending']);
+    expect(names()).toEqual(['Grace', 'Ada']);
+    expect(button.tabIndex).toBe(0); // the widget is the grid's Tab stop, not its cell
+    expect(name.tabIndex).toBe(-1);
+
+    button.focus();
+    button.click(); // Enter/Space on a native button
+    await fixture.whenStable();
+    expect(fixture.componentInstance.sort()).toEqual({ column: 'name', direction: 'ascending' });
+    expect(sorts()).toEqual(['ascending', null]);
+    expect(names()).toEqual(['Ada', 'Grace']);
+    button.click();
+    await fixture.whenStable();
+    expect(sorts()).toEqual(['descending', null]);
+    button.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.sort()).toBeUndefined();
+    expect(document.activeElement).toBe(button);
+
+    key('ArrowRight');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(age.querySelector('button'));
+
+    // the grid maps a focused widget back to its cell (Aria looks for [ngGridCell])
+    button.focus();
+    await fixture.whenStable();
+    expect(name.getAttribute('data-active')).toBe('true');
+    expect(age.getAttribute('data-active')).not.toBe('true');
+  });
+
+  it('Enter and Space on a sort button sort and do not reach the grid (no selection toggle)', async () => {
+    const fixture = TestBed.createComponent(SortHost);
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    const name = fixture.nativeElement.querySelector('th') as HTMLElement;
+    name.querySelector('button')!.focus();
+    key('Enter');
+    await fixture.whenStable();
+    expect(fixture.componentInstance.sort()).toEqual({ column: 'name', direction: 'ascending' });
+    key(' ');
+    await fixture.whenStable();
+    expect(fixture.componentInstance.sort()).toEqual({ column: 'name', direction: 'descending' });
+    expect(name.getAttribute('aria-selected')).not.toBe('true');
+  });
 });
+
+@Component({
+  imports: [FZ_GRID],
+  template: `
+    <table fzGrid aria-label="Ages" [(sort)]="sort" [enableSelection]="true" selectionMode="explicit">
+      <tr fzGridRow>
+        <th fzGridCell role="columnheader"><button fzGridSort="name">Name</button></th>
+        <th fzGridCell role="columnheader"><button fzGridSort="age">Age</button></th>
+      </tr>
+      @for (p of rows(); track p.name) {
+        <tr fzGridRow><td fzGridCell>{{ p.name }}</td><td fzGridCell>{{ p.age }}</td></tr>
+      }
+    </table>
+  `,
+})
+class SortHost {
+  sort = signal<FzSort | undefined>({ column: 'age', direction: 'descending' });
+  people = [{ name: 'Ada', age: 36 }, { name: 'Grace', age: 85 }];
+  rows = () => {
+    const s = this.sort();
+    if (!s) return this.people;
+    const k = s.column as 'name' | 'age';
+    const sign = s.direction === 'ascending' ? 1 : -1;
+    return [...this.people].sort((a, b) => (a[k] < b[k] ? -sign : sign));
+  };
+}

@@ -3,7 +3,8 @@ import { BaseHarnessFilters, ComponentHarness, HarnessPredicate } from '@angular
 /**
  * Test harness for `table[fzGrid]` (Angular CDK testing):
  * `const team = await loader.getHarness(FzGridHarness.with({ label: 'Team' }));`
- * `await team.getCellTexts()` (rows of cell texts), `await (await team.getCell(1, 0)).click()`.
+ * `await team.getCellTexts()` (rows of cell texts), `await (await team.getCell(1, 0)).click()`,
+ * `await (await team.getCell(0, 0)).sort()` on a sortable header.
  */
 
 export interface FzGridHarnessFilters extends BaseHarnessFilters {
@@ -33,6 +34,14 @@ export class FzGridCellHarness extends ComponentHarness {
   }
   async click() {
     return (await this.host()).click();
+  }
+  /** `ascending`, `descending`, or null when the column is not the sorted one. */
+  async getSortDirection() {
+    return (await this.host()).getAttribute('aria-sort');
+  }
+  /** Clicks a sortable header's button: ascending → descending → unsorted. */
+  async sort() {
+    return (await this.locatorFor('button')()).click();
   }
   /** Types into the cell's input (an editable cell) and commits it with a change event. */
   async setInputValue(value: string) {

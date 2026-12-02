@@ -41,7 +41,7 @@ A CLI copies each component's source into the app (`src/app/ui/`); the user owns
 - [Dialog](https://carfizzi.github.io/fizzy-ui/components/dialog.md): A modal window over the page, opened from an ng-template.
 - [Empty](https://carfizzi.github.io/fizzy-ui/components/empty.md): What to show when there is nothing here yet.
 - [Field](https://carfizzi.github.io/fizzy-ui/components/field.md): A label, a control, a hint and an error, wired together.
-- [Grid](https://carfizzi.github.io/fizzy-ui/components/grid.md): A data table with cell navigation, selection and editable cells.
+- [Grid](https://carfizzi.github.io/fizzy-ui/components/grid.md): A data table with cell navigation, selection, sortable columns and editable cells.
 - [Hover card](https://carfizzi.github.io/fizzy-ui/components/hover-card.md): A preview of what a link leads to, on hover or keyboard focus.
 - [Input](https://carfizzi.github.io/fizzy-ui/components/input.md): A styled native text input.
 - [Input group](https://carfizzi.github.io/fizzy-ui/components/input-group.md): An input with text, icons or buttons inside its border.

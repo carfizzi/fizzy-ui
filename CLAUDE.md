@@ -68,7 +68,7 @@ After every change run `npm test`; when `cli/` or `registry/registry.json` chang
 - Bindings like `[fzMenuTrigger]="x"` are properties and are not in the DOM. In tests and scripts, select by ARIA (`button[aria-haspopup]`).
 - Some Aria inputs have no boolean transform (`MenuItem.disabled`, `GridCell.disabled`): use `[disabled]="true"`, not the bare attribute.
 - Tree `selectionMode` defaults to `explicit` (listbox and grid default to `follow`).
-- A grid cell that holds a `ngGridCellWidget` never takes focus itself: the widget does. Enter only switches the widget between navigation and editing (`data-active-control`).
+- A grid cell that holds a `ngGridCellWidget` never takes focus itself: the widget does. Aria finds a widget's cell with `closest('[ngGridCell]')` (and the widget with `[ngGridCellWidget]`), so our hosts carry those attributes. A widget in a component's own template is invisible to the cell's `contentChild`: the user writes it (`<button fzGridSort>`). Enter only switches the widget between navigation and editing (`data-active-control`).
 - Roving widgets (menubar, grid) keep one item `data-active` at rest: tie the highlight to focus (`focus-within`, `focus-visible`), not to `data-active` alone.
 - CDK's own CSS is unlayered, so it beats Tailwind utilities (which live in `@layer`) on the same property: use `!` there (`max-w-lg!` on an overlay pane, `flex!` on `.cdk-dialog-container`). CDK also sets an inline `maxWidth: 80vw` on dialogs unless `maxWidth: ''`.
 - `@starting-style` does not work on CDK overlay panes: CDK shows the pane before adding `panelClass`, and Chrome computes its style in between. Use keyframe animations for enter.

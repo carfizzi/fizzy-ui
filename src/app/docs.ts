@@ -261,11 +261,15 @@ export const DOCS: ComponentDoc[] = [
     name: 'grid',
     harness: 'FzGridHarness',
     title: 'Grid',
-    description: 'A data table with cell navigation, selection and editable cells.',
+    description: 'A data table with cell navigation, selection, sortable columns and editable cells.',
     file: 'grid.ts',
     load: () => all(import('./demos/grid'), import('./demos/grid', { with: { loader: 'text' } }), import('../../registry/ui/grid', { with: { loader: 'text' } })),
-    keyboard: [['← → ↑ ↓', 'Move between cells'], ['Home / End', 'First or last cell in the row'], ['Ctrl+Home / Ctrl+End', 'First or last cell in the grid'], ['Space', 'Select the cell'], ['Enter / typing', 'Start editing an editable cell'], ['Enter / Escape', 'Stop editing']],
-    a11y: ['One Tab stop for the whole grid.', 'Give the table an aria-label and each editable input its own label.'],
+    keyboard: [['← → ↑ ↓', 'Move between cells'], ['Home / End', 'First or last cell in the row'], ['Ctrl+Home / Ctrl+End', 'First or last cell in the grid'], ['Space', 'Select the cell'], ['Enter / typing', 'Start editing an editable cell'], ['Enter / Escape', 'Stop editing'], ['Enter / Space on a sort button', 'Sort by that column (ascending, descending, unsorted)']],
+    a11y: [
+      'One Tab stop for the whole grid.',
+      'Give the table an aria-label and each editable input its own label.',
+      'A sort button is the header cell\'s widget, so arrows reach it like any cell; the sorted column header has aria-sort.',
+    ],
   },
   {
     name: 'hover-card',
