@@ -154,11 +154,15 @@ describe('AgentExample', () => {
     await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Hi.'));
     await choose('GPT (OpenAI)');
     expect(log().at(-1)).toBe('Note: New conversation with GPT.');
+    expect(el.querySelector('[fzAlert]')!.textContent).toContain('straight to OpenAI');
     expect(el.querySelector<HTMLInputElement>('input[type=password]')!.value).toBe('');
     el.querySelector<HTMLInputElement>('form input:not([type=password])')!.value = 'Hello';
     await send();
     await vi.waitFor(() => expect(log().at(-1)).toBe('GPT: Booked.'));
     expect(requests[1].body['input']).toEqual([{ role: 'user', content: 'Hello' }]);
+    // what the notice promises: the key goes to the provider chosen, and is written nowhere
+    expect(requests.map((r) => new URL(r.url).host)).toEqual(['api.anthropic.com', 'api.openai.com']);
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie])).not.toContain('sk-test');
   });
 
   it.each([

@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormField, form, required } from '@angular/forms/signals';
 import { FZ_AGENT, FzAgent, FzAgentStep } from '../../../registry/ui/agent';
+import { FZ_ALERT } from '../../../registry/ui/alert';
 import { FZ_BUTTON } from '../../../registry/ui/button';
 import { FZ_DATE_PICKER } from '../../../registry/ui/calendar';
 import { FZ_CHIPS } from '../../../registry/ui/chips';
@@ -20,7 +21,7 @@ interface Entry {
 
 @Component({
   selector: 'app-agent-example',
-  imports: [FormField, FZ_AGENT, FZ_BUTTON, FZ_CHIPS, FZ_DATE_PICKER, FZ_FIELD, FZ_INPUT, FZ_LABEL, FZ_SELECT],
+  imports: [FormField, FZ_AGENT, FZ_ALERT, FZ_BUTTON, FZ_CHIPS, FZ_DATE_PICKER, FZ_FIELD, FZ_INPUT, FZ_LABEL, FZ_SELECT],
   template: `
     <div class="grid gap-8 md:grid-cols-2">
       <!-- The app. fzAgent puts each control within the model's reach. -->
@@ -87,10 +88,24 @@ interface Entry {
             </fz-select>
             <p fzFieldDescription>{{ provider().model }}</p>
           </div>
+          <!-- on the page from the start: read in order, not announced -->
+          <div fzAlert [role]="null">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            <p fzAlertTitle>What happens to your key</p>
+            <div fzAlertDescription>
+              <ul class="list-disc space-y-1 ps-4">
+                <li>It goes from your browser straight to {{ provider().company }}, with your messages and what the form contains. This site has no server and never receives it.</li>
+                <li>It is not saved: reloading the page or choosing another model clears it.</li>
+                <li>{{ provider().company }} bills your account for each message. Use a key with a low spending limit, and delete it when you are done.</li>
+              </ul>
+            </div>
+          </div>
           <div fzField>
             <label fzLabel>{{ provider().company }} API key</label>
             <input #key fzInput type="password" required autocomplete="off" />
-            <p fzFieldDescription>Kept in this page's memory and sent only to {{ provider().company }}, which bills each message to it.</p>
+            <p fzFieldDescription>Sent only to {{ provider().company }}, never saved.</p>
           </div>
           <div fzField>
             <label fzLabel>Message</label>

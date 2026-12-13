@@ -154,7 +154,8 @@ In priority order. Each one needs the usual four pieces (file, `registry.json`, 
   - [ ] WebMCP adapter (`document.modelContext.registerTool`: `snapshot`, `act`), only where the API exists
   - [x] **AI demo** (Dec 13, 2026): `/agent`, a booking form next to a chat. Claude (official SDK, loaded on the first message) gets `snapshot` and `act` as tools; Book waits for Allow/Deny; Stop aborts. The visitor's own API key, in memory only (the site has no server). Tested with scripted answers, and in Chrome against the real API with a fake key (401)
   - [x] Other providers in the demo (Dec 13, 2026): GPT and Grok (Responses API: OpenAI's flagship takes tools only there), Gemini (Chat Completions, it has no Responses endpoint), over `fetch`; replies go back untouched (reasoning, thought signatures). All four answer a browser (CORS checked with a fake key)
-  - [ ] Try the demo with a real key per provider and note where each model goes wrong (wrong refs, dates, retries after a denial), then fix the snapshot or the tool descriptions Ties in with the MCP and AI Elements ideas (MCP serves agents that build with fizzy-ui; the bridge serves agents that use the built app)
+  - [x] Tried with a real Grok key (Dec 13, 2026): works. The page says what happens to the key
+  - [ ] Try Claude, GPT and Gemini with a real key too, and note where each model goes wrong (wrong refs, dates, retries after a denial), then fix the snapshot or the tool descriptions Ties in with the MCP and AI Elements ideas (MCP serves agents that build with fizzy-ui; the bridge serves agents that use the built app)
 - [ ] **AI Elements** (agent UIs): chat message, conversation (scroll to bottom), prompt input, reasoning/tool-call blocks, streaming text, sources, code block; built on existing pieces (`field`, `scroll-area`, `collapsible`, `toast`)
 
 ## Phase 10: big pieces
