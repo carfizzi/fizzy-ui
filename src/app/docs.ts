@@ -47,7 +47,7 @@ export const DOCS: ComponentDoc[] = [
     load: () => all(import('./demos/agent'), import('./demos/agent', { with: { loader: 'text' } }), import('../../registry/ui/agent', { with: { loader: 'text' } })),
     a11y: [
       'Agents see what people see: each control by its accessible name (the same label a screen reader reads), its hints and errors (aria-describedby), and nothing that is hidden, inert or aria-hidden (the page behind a modal).',
-      'Steps act as a person would, through the DOM (a click, typing then leaving the field), so forms, validation and your listeners run as usual.',
+      'Steps act as a person would, through the DOM (the pointer events of a click, typing then leaving the field), so forms, validation, Aria components and your listeners run as usual: a select opens and its option is clicked, a menu item is chosen through its submenus.',
       'Nothing runs without your allow policy. Put data-agent-confirm around what a person must approve, data-agent-hidden around what agents must not reach; passwords, card numbers and one-time codes are never read.',
     ],
   },

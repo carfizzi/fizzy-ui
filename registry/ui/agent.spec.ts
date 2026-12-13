@@ -3,7 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FormField, form } from '@angular/forms/signals';
 import { FZ_AGENT, FzAgent, FzAgentChange } from './agent';
+import { FZ_COMBOBOX } from './combobox';
 import { FZ_FIELD } from './field';
+import { FZ_MENU } from './menu';
+import { FZ_MULTISELECT, FZ_SELECT } from './select';
+import { FZ_TABS } from './tabs';
 
 @Component({
   imports: [FZ_AGENT, FZ_FIELD, FormField, ReactiveFormsModule],
@@ -60,7 +64,7 @@ describe('FzAgent', () => {
     expect(node('Product news')).toMatchObject({ kind: 'checkbox', state: { checked: false }, actions: ['check', 'uncheck', 'toggle'] });
     expect(node('Beta')).toMatchObject({ kind: 'switch', state: { checked: false, disabled: true }, actions: [] });
     expect(node('Free')).toMatchObject({ kind: 'radio', state: { checked: true, group: 'plan' }, actions: ['check'] });
-    expect(node('Country')).toMatchObject({ kind: 'combobox', state: { value: 'it', options: [{ value: 'it', label: 'Italy' }, { value: 'fr', label: 'France' }] } });
+    expect(node('Country')).toMatchObject({ kind: 'combobox', state: { value: 'Italy', options: ['Italy', 'France'] } });
     expect(node('Delete')).toMatchObject({ kind: 'button', confirm: true, actions: ['press'] });
   });
 
@@ -90,7 +94,7 @@ describe('FzAgent', () => {
     expect(host.f.name().touched()).toBe(true);
     expect(host.seats.value).toBe(3);
     expect(host.pressed()).toBe(1);
-    expect(result.results.map((n) => n.state['value'] ?? n.state['checked'])).toEqual(['Ada', '3', true, true, 'fr', undefined]);
+    expect(result.results.map((n) => n.state['value'] ?? n.state['checked'])).toEqual(['Ada', '3', true, true, 'France', undefined]);
     expect(fixture.nativeElement.querySelector('select').value).toBe('fr');
   });
 
@@ -187,5 +191,142 @@ describe('FzAgent', () => {
     const { agent, fixture } = await setup();
     fixture.destroy();
     expect(agent.snapshot().nodes).toEqual([]);
+  });
+});
+
+// Aria components, driven through their roles as a person (or a CDK harness) would: no component imports agent.ts.
+@Component({
+  imports: [FZ_AGENT, FZ_COMBOBOX, FZ_FIELD, FZ_MENU, FZ_MULTISELECT, FZ_SELECT, FZ_TABS],
+  template: `
+    <div fzField>
+      <label>Plan</label>
+      <fz-select fzAgent [(value)]="plan" placeholder="Pick one">
+        <fz-select-item value="free" label="Free" />
+        <fz-select-item value="pro" label="Pro" />
+        <fz-select-item value="team" label="Team" disabled />
+      </fz-select>
+    </div>
+    <fz-multiselect fzAgent aria-label="Fruits" [(value)]="fruits">
+      <fz-select-item value="apple" label="Apple" />
+      <fz-select-item value="kiwi" label="Kiwi" />
+    </fz-multiselect>
+    <label for="country">Country</label>
+    <input id="country" fzAgent fzCombobox [options]="countries" [(value)]="country" />
+    <div fzTabs>
+      <ul fzTabList fzAgent aria-label="Settings" [(selectedTab)]="tab">
+        <li fzTab value="account">Account</li>
+        <li fzTab value="password">Password</li>
+        <li fzTab value="billing" disabled>Billing</li>
+      </ul>
+      <div fzTabPanel value="account"><ng-template ngTabContent>Account</ng-template></div>
+      <div fzTabPanel value="password"><ng-template ngTabContent>Password</ng-template></div>
+      <div fzTabPanel value="billing"><ng-template ngTabContent>Billing</ng-template></div>
+    </div>
+    <button fzAgent [fzMenuTrigger]="file.menu">File</button>
+    <div fzMenu #file="fzMenu" (itemSelected)="action.set($event)">
+      <div fzMenuItem value="new">New file</div>
+      <div fzMenuItem value="share" [submenu]="share.menu">Share</div>
+      <div fzMenuItem value="delete" [disabled]="true">Delete</div>
+    </div>
+    <div fzMenu #share="fzMenu" (itemSelected)="action.set($event)">
+      <div fzMenuItem value="email">Email</div>
+    </div>
+  `,
+})
+class AriaHost {
+  readonly plan = signal<string | undefined>(undefined);
+  readonly fruits = signal<string[]>([]);
+  readonly country = signal('');
+  readonly countries = ['Spain', 'Sweden', 'Italy'];
+  readonly tab = signal<string | undefined>('account');
+  readonly action = signal<string | undefined>(undefined);
+}
+
+describe('FzAgent with Aria components', () => {
+  // jsdom has no popover API: these stubs make the CDK insert menus inline, as browsers do (see menu.spec.ts).
+  const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+  beforeAll(() => ['showPopover', 'hidePopover', 'togglePopover'].forEach((m) => (proto[m] ??= () => {})));
+  afterEach(() => (document.body.innerHTML = ''));
+
+  async function aria() {
+    const fixture = TestBed.createComponent(AriaHost);
+    await fixture.whenStable();
+    const agent = TestBed.inject(FzAgent);
+    agent.allow = () => true;
+    const node = (label: string) => agent.snapshot().nodes.find((n) => n.label === label)!;
+    const act = (ref: string, action: string, value?: string | string[]) => agent.act({ steps: [{ ref, action, args: { value } } as never] });
+    return { fixture, host: fixture.componentInstance, agent, node, act };
+  }
+
+  it('describes them by role, with the value a person sees', async () => {
+    const { node } = await aria();
+    expect(node('Plan')).toMatchObject({ kind: 'combobox', state: { value: '' }, actions: ['select', 'deselect'] });
+    expect(node('Country')).toMatchObject({ kind: 'combobox', state: { value: '' }, actions: ['set', 'clear', 'select'] });
+    expect(node('Settings')).toMatchObject({ kind: 'tablist', state: { value: 'Account', options: ['Account', 'Password', 'Billing'] }, actions: ['select'] });
+    expect(node('File')).toMatchObject({ kind: 'button', state: { expanded: false }, actions: ['press', 'choose'] });
+  });
+
+  it('a select opens, takes the option and closes', async () => {
+    const { host, node, act } = await aria();
+    expect(await act('Plan', 'select', 'Pro')).toMatchObject({ ok: true, results: [{ state: { value: 'Pro' } }] });
+    expect(host.plan()).toBe('pro');
+    expect(node('Plan').state['options']).toBeUndefined(); // closed again
+
+    expect((await act('Plan', 'select', 'Team')).error).toMatchObject({ code: 'invalid', message: '"Team" is disabled.' });
+    expect((await act('Plan', 'select', 'Gold')).error).toMatchObject({ message: 'No option "Gold". Options: Free, Pro, Team.' });
+    expect((await act('Plan', 'deselect', 'Pro')).error).toMatchObject({ message: 'deselect is only for lists with many choices.' });
+    expect(node('Plan').state['options']).toBeUndefined();
+    expect(host.plan()).toBe('pro');
+  });
+
+  it('a multiselect adds and removes options, only when it changes something', async () => {
+    const { host, act } = await aria();
+    await act('Fruits', 'select', 'Kiwi');
+    await act('Fruits', 'select', 'Apple');
+    await act('Fruits', 'select', 'Apple');
+    expect([...host.fruits()].sort()).toEqual(['apple', 'kiwi']);
+    await act('Fruits', 'deselect', 'Kiwi');
+    expect(host.fruits()).toEqual(['apple']);
+  });
+
+  it('a combobox input types to filter, then picks the option', async () => {
+    const { host, act } = await aria();
+    expect(await act('Country', 'select', 'Sweden')).toMatchObject({ ok: true });
+    expect(host.country()).toBe('Sweden');
+    expect((await act('Country', 'select', 'Narnia')).error).toMatchObject({ message: 'No option "Narnia".' });
+    await act('Country', 'set', 'Atlantis'); // free text stays possible
+    expect(host.country()).toBe('Atlantis');
+  });
+
+  it('tabs: selects by label, never a disabled tab', async () => {
+    const { host, node, act } = await aria();
+    expect(await act('Settings', 'select', 'Password')).toMatchObject({ ok: true });
+    expect(host.tab()).toBe('password');
+    expect(node('Settings').state['value']).toBe('Password');
+    expect((await act('Settings', 'select', 'Billing')).error).toMatchObject({ message: '"Billing" is disabled.' });
+    expect((await act('Settings', 'select', 'Admin')).error).toMatchObject({ message: 'No tab "Admin". Tabs: Account, Password, Billing.' });
+  });
+
+  it('a menu: opens and chooses an item, through submenus by path', async () => {
+    const { host, node, act } = await aria();
+    expect(await act('File', 'choose', 'New file')).toMatchObject({ ok: true });
+    expect(host.action()).toBe('new');
+    expect(node('File').state['expanded']).toBe(false);
+
+    expect(await act('File', 'choose', ['Share', 'Email'])).toMatchObject({ ok: true });
+    expect(host.action()).toBe('email');
+    expect((await act('File', 'choose', 'Delete')).error).toMatchObject({ message: '"Delete" is disabled.' });
+    expect(node('File').state['expanded']).toBe(false);
+  });
+
+  it('reports a person\'s pick on an Aria component as a user change', async () => {
+    const { fixture, agent } = await aria();
+    const changes: FzAgentChange[] = [];
+    agent.subscribe((c) => changes.push(c));
+    const password = fixture.nativeElement.querySelectorAll('[role=tab]')[1] as HTMLElement;
+    password.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    password.click();
+    await fixture.whenStable();
+    expect(changes.map((c) => [c.node.label, c.node.state['value'], c.source])).toEqual([['Settings', 'Password', 'user']]);
   });
 });

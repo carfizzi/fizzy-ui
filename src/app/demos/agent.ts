@@ -5,20 +5,20 @@ import { FZ_BUTTON } from '../../../registry/ui/button';
 import { FZ_FIELD } from '../../../registry/ui/field';
 import { FZ_INPUT } from '../../../registry/ui/input';
 import { FZ_LABEL } from '../../../registry/ui/label';
-import { FZ_SWITCH } from '../../../registry/ui/switch';
+import { FZ_SELECT } from '../../../registry/ui/select';
 import { FZ_TEXTAREA } from '../../../registry/ui/textarea';
 
 const STEPS = `{
   "steps": [
     { "ref": "Name", "action": "set", "args": { "value": "Ada Lovelace" } },
     { "ref": "Email", "action": "set", "args": { "value": "ada@example.com" } },
-    { "ref": "Weekly digest", "action": "check" },
+    { "ref": "Frequency", "action": "select", "args": { "value": "Monthly" } },
     { "ref": "Subscribe", "action": "press" }
   ]
 }`;
 
 @Component({
-  imports: [FormField, FZ_AGENT, FZ_BUTTON, FZ_FIELD, FZ_INPUT, FZ_LABEL, FZ_SWITCH, FZ_TEXTAREA],
+  imports: [FormField, FZ_AGENT, FZ_BUTTON, FZ_FIELD, FZ_INPUT, FZ_LABEL, FZ_SELECT, FZ_TEXTAREA],
   template: `
     <div class="grid w-full gap-6 md:grid-cols-2">
       <!-- The app: fzAgent puts each control within an agent's reach. -->
@@ -34,9 +34,12 @@ const STEPS = `{
             <p fzFieldError>Enter an email address like name&#64;example.com.</p>
           }
         </div>
-        <div fzField orientation="horizontal">
-          <input type="checkbox" fzSwitch fzAgent [formField]="f.digest" />
-          <label fzLabel>Weekly digest</label>
+        <div fzField>
+          <label fzLabel>Frequency</label>
+          <fz-select fzAgent [formField]="f.frequency">
+            <fz-select-item value="weekly" label="Weekly" />
+            <fz-select-item value="monthly" label="Monthly" />
+          </fz-select>
         </div>
         <!-- An agent may press it only after a person says yes. -->
         <div data-agent-confirm>
@@ -68,7 +71,7 @@ const STEPS = `{
         <pre role="region" aria-label="Agent output" tabindex="0" class="max-h-72 overflow-auto rounded-md bg-muted p-3 text-xs">{{ output() }}</pre>
         <ul aria-label="Changes" class="grid gap-1 text-xs text-muted-foreground">
           @for (change of changes(); track $index) {
-            <li>{{ change.source }}: {{ change.node.label }} → {{ change.node.state['value'] ?? change.node.state['checked'] }}</li>
+            <li>{{ change.source }}: {{ change.node.label }} → {{ change.node.state['value'] }}</li>
           }
         </ul>
       </section>
@@ -76,7 +79,7 @@ const STEPS = `{
   `,
 })
 export class Demo {
-  protected readonly model = signal({ name: '', email: '', digest: false });
+  protected readonly model = signal({ name: '', email: '', frequency: 'weekly' });
   protected readonly f = form(this.model, (p) => {
     required(p.email);
     email(p.email);
@@ -99,8 +102,8 @@ export class Demo {
   }
 
   protected subscribe() {
-    const { name, email, digest } = this.model();
-    this.status.set(this.f().valid() ? `Subscribed ${name || email}${digest ? ', weekly' : ''}.` : 'Check the email first.');
+    const { name, email, frequency } = this.model();
+    this.status.set(this.f().valid() ? `Subscribed ${name || email}, ${frequency}.` : 'Check the email first.');
   }
 
   protected snapshot() {
