@@ -1,6 +1,5 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormField, form, required } from '@angular/forms/signals';
-import type Anthropic from '@anthropic-ai/sdk';
 import { FZ_AGENT, FzAgent, FzAgentStep } from '../../../registry/ui/agent';
 import { FZ_BUTTON } from '../../../registry/ui/button';
 import { FZ_DATE_PICKER } from '../../../registry/ui/calendar';
@@ -9,46 +8,13 @@ import { FZ_FIELD } from '../../../registry/ui/field';
 import { FZ_INPUT } from '../../../registry/ui/input';
 import { FZ_LABEL } from '../../../registry/ui/label';
 import { FZ_SELECT } from '../../../registry/ui/select';
+import { PROVIDERS } from './agent-providers';
 
-const TOOLS: Anthropic.Beta.BetaTool[] = [
-  {
-    name: 'snapshot',
-    description: 'Lists the controls on the page: ref, kind, label, state, actions, and description (hints and validation errors).',
-    strict: true,
-    input_schema: { type: 'object', properties: {}, additionalProperties: false },
-  },
-  {
-    name: 'act',
-    description:
-      'Runs steps on the controls, in order, and stops at the first error. Each step names a control by ref or label and one of its actions. ' +
-      'args.value is the text to set (a date as YYYY-MM-DD) or the label of the option to select or deselect; press takes no args.',
-    strict: true,
-    input_schema: {
-      type: 'object',
-      properties: {
-        steps: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              ref: { type: 'string' },
-              action: { type: 'string', enum: ['set', 'clear', 'select', 'deselect', 'press'] },
-              args: { type: 'object', properties: { value: { type: 'string' } }, additionalProperties: false },
-            },
-            required: ['ref', 'action'],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['steps'],
-      additionalProperties: false,
-    },
-  },
-];
 const MAX_TURNS = 10;
 
 interface Entry {
-  from: 'You' | 'Claude' | 'Step' | 'Note';
+  /** You, the model's name, Step or Note. */
+  from: string;
   text: string;
 }
 
@@ -57,7 +23,7 @@ interface Entry {
   imports: [FormField, FZ_AGENT, FZ_BUTTON, FZ_CHIPS, FZ_DATE_PICKER, FZ_FIELD, FZ_INPUT, FZ_LABEL, FZ_SELECT],
   template: `
     <div class="grid gap-8 md:grid-cols-2">
-      <!-- The app. fzAgent puts each control within Claude's reach. -->
+      <!-- The app. fzAgent puts each control within the model's reach. -->
       <section aria-labelledby="booking-title" class="grid content-start gap-4">
         <h2 id="booking-title" class="font-semibold">Booking</h2>
         <div fzField>
@@ -87,14 +53,14 @@ interface Entry {
             <fz-chip value="late" label="Late checkout" />
           </fz-chip-listbox>
         </div>
-        <!-- Claude may press it only after a person says yes. -->
+        <!-- The model may press it only after a person says yes. -->
         <div data-agent-confirm>
           <button fzButton fzAgent type="button" (click)="book()">Book</button>
         </div>
         <p role="status" class="text-sm text-muted-foreground">{{ booked() }}</p>
       </section>
 
-      <!-- The assistant. Its own controls have no fzAgent: Claude can't see them, the key included. -->
+      <!-- The assistant. Its own controls have no fzAgent: the model can't see them, the key included. -->
       <section aria-labelledby="chat-title" class="grid content-start gap-4">
         <h2 id="chat-title" class="font-semibold">Assistant</h2>
         <div role="log" aria-labelledby="chat-title" tabindex="0" class="grid max-h-80 gap-2 overflow-auto text-sm empty:hidden">
@@ -104,7 +70,7 @@ interface Entry {
         </div>
         @if (asking(); as ask) {
           <div class="grid gap-2 rounded-md border p-3">
-            <p role="status" class="text-sm">Claude wants to {{ ask.what }}.</p>
+            <p role="status" class="text-sm">{{ provider().name }} wants to {{ ask.what }}.</p>
             <div class="flex gap-2">
               <button fzButton size="sm" type="button" (click)="ask.answer(true)">Allow</button>
               <button fzButton size="sm" variant="outline" type="button" (click)="ask.answer(false)">Deny</button>
@@ -113,16 +79,25 @@ interface Entry {
         }
         <form class="grid gap-4" (submit)="$event.preventDefault(); send(key.value, message)">
           <div fzField>
-            <label fzLabel>Claude API key</label>
-            <input #key fzInput type="password" required autocomplete="off" placeholder="sk-ant-…" />
-            <p fzFieldDescription>Kept in this page's memory and sent only to Anthropic, which bills each message to it.</p>
+            <label fzLabel>Model</label>
+            <fz-select [value]="provider().name" (valueChange)="change($event); key.value = ''" [disabled]="running()">
+              @for (p of providers; track p.name) {
+                <fz-select-item [value]="p.name" [label]="p.name + ' (' + p.company + ')'" />
+              }
+            </fz-select>
+            <p fzFieldDescription>{{ provider().model }}</p>
+          </div>
+          <div fzField>
+            <label fzLabel>{{ provider().company }} API key</label>
+            <input #key fzInput type="password" required autocomplete="off" />
+            <p fzFieldDescription>Kept in this page's memory and sent only to {{ provider().company }}, which bills each message to it.</p>
           </div>
           <div fzField>
             <label fzLabel>Message</label>
             <input #message fzInput required autocomplete="off" value="A double room for Ada Lovelace from next Friday, with breakfast. Book it." />
           </div>
           <div class="flex gap-2">
-            <!-- aria-disabled, not disabled: the button keeps focus while Claude works -->
+            <!-- aria-disabled, not disabled: the button keeps focus while the model works -->
             <button fzButton type="submit" [attr.aria-disabled]="running() ? true : null">Send</button>
             @if (running()) {
               <button fzButton variant="outline" type="button" (click)="stop()">Stop</button>
@@ -144,8 +119,11 @@ export class AgentExample {
   protected readonly entries = signal<Entry[]>([]);
   protected readonly asking = signal<{ what: string; answer: (yes: boolean) => void } | null>(null);
   protected readonly running = signal(false);
+  protected readonly providers = PROVIDERS;
+  private readonly name = signal(PROVIDERS[0].name);
+  protected readonly provider = computed(() => PROVIDERS.find((p) => p.name === this.name())!);
   private readonly agent = inject(FzAgent);
-  private history: Anthropic.Beta.BetaMessageParam[] = [];
+  private history: unknown[] = [];
   private abort?: AbortController;
 
   constructor() {
@@ -166,6 +144,14 @@ export class AgentExample {
     this.booked.set(this.booking().valid() ? `Booked: ${guest}, ${room} room, ${arrival!.toDateString()}.` : 'Fill in the guest, the room and the arrival first.');
   }
 
+  /** Each provider has its own message format, so another one starts a new conversation. */
+  protected change(name: string | undefined) {
+    if (!name || name === this.name()) return;
+    this.name.set(name);
+    if (this.history.length) this.say('Note', `New conversation with ${name}.`);
+    this.history = [];
+  }
+
   protected stop() {
     this.abort?.abort();
   }
@@ -175,66 +161,42 @@ export class AgentExample {
     const { signal } = (this.abort = new AbortController());
     this.running.set(true);
     this.say('You', message.value);
-    const { default: Anthropic } = await import('@anthropic-ai/sdk');
     try {
-      // In your app, call Claude from your server: a key in the browser belongs to whoever opens the page.
-      const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       // Kept only when the turn ends well: a tool call without its result would break the next request.
-      this.history = await this.turn(client, [...this.history, { role: 'user', content: message.value }], signal);
+      this.history = await this.turn(apiKey, [...this.history, { role: 'user', content: message.value }], signal);
       message.value = '';
     } catch (error) {
-      this.say(
-        'Note',
-        signal.aborted ? 'Stopped.'
-        : error instanceof Anthropic.AuthenticationError ? 'The API key is not valid.'
-        : error instanceof Anthropic.RateLimitError ? 'Too many requests: try again in a moment.'
-        : error instanceof Anthropic.APIConnectionError ? 'Could not reach Anthropic: check your connection.'
-        : error instanceof Anthropic.APIError ? `The request failed: ${error.message}`
-        : `Something went wrong: ${error instanceof Error ? error.message : error}`,
-      );
+      this.say('Note', signal.aborted ? 'Stopped.' : error instanceof Error ? error.message : String(error));
     } finally {
       this.running.set(false);
     }
   }
 
-  /** One message from the person: Claude reads the page and acts on it until it has an answer. */
-  private async turn(client: Anthropic, messages: Anthropic.Beta.BetaMessageParam[], signal: AbortSignal) {
-    const today = new Date().toLocaleDateString('en', { dateStyle: 'full' });
+  /** One message from the person: the model reads the page and acts on it until it has an answer. */
+  private async turn(apiKey: string, messages: unknown[], signal: AbortSignal) {
+    const provider = this.provider();
+    const system =
+      `You help a person fill in the form on this page. Today is ${new Date().toLocaleDateString('en', { dateStyle: 'full' })}. ` +
+      'Take a snapshot first, then act. Never invent a value they did not give: ask for it. Press Book only when they ask to book. ' +
+      'If a step is denied, the person said no: do not retry it. Reply in their language, in one or two plain sentences.';
     for (let i = 0; i < MAX_TURNS; i++) {
-      const response = await client.beta.messages.create(
-        {
-          model: 'claude-opus-5-5',
-          max_tokens: 16000,
-          output_config: { effort: 'low' },
-          // if a safety check declines the request, another model answers it
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
-          system:
-            `You help a person fill in the form on this page. Today is ${today}. Take a snapshot first, then act. ` +
-            'Never invent a value they did not give: ask for it. Press Book only when they ask to book. ' +
-            'If a step is denied, the person said no: do not retry it. Reply in their language, in one or two plain sentences.',
-          tools: TOOLS,
-          messages,
-        },
-        { signal },
-      );
-      messages = [...messages, { role: 'assistant', content: response.content }];
-      const text = response.content.flatMap((b) => (b.type === 'text' ? b.text : [])).join('\n').trim();
-      if (text) this.say('Claude', text);
-      if (response.stop_reason === 'refusal') throw new Error('Claude declined this request.');
-      if (response.stop_reason === 'max_tokens') throw new Error('the answer was cut off.');
-      const calls = response.content.filter((b) => b.type === 'tool_use');
-      if (!calls.length) return messages;
-
-      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-      for (const call of calls) {
+      // In your app this call goes through your server: a key in the browser belongs to whoever opens the page.
+      const reply = await provider.ask({ apiKey, system, messages, signal });
+      messages = [...messages, ...reply.messages];
+      if (reply.text.trim()) this.say(provider.name, reply.text.trim());
+      if (!reply.calls.length) {
+        if (!reply.text.trim()) throw new Error(`${provider.name} gave no answer.`);
+        return messages;
+      }
+      const results = [];
+      for (const call of reply.calls) {
         const result = call.name === 'act' ? await this.agent.act(call.input as { steps: FzAgentStep[] }, { signal }) : this.agent.snapshot();
         signal.throwIfAborted();
-        results.push({ type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(result), is_error: 'ok' in result && !result.ok });
+        results.push({ call, output: JSON.stringify(result), failed: 'ok' in result && !result.ok });
       }
-      messages = [...messages, { role: 'user', content: results }];
+      messages = [...messages, ...provider.results(results)];
     }
-    throw new Error(`no answer after ${MAX_TURNS} rounds.`);
+    throw new Error(`No answer after ${MAX_TURNS} rounds.`);
   }
 
   private say(from: Entry['from'], text: string) {

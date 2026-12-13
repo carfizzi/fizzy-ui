@@ -16,7 +16,7 @@ A CLI copies each component's source into the app (`src/app/ui/`); the user owns
 - [Installation](https://carfizzi.github.io/fizzy-ui/installation): `init`, `add`, customizing
 - [Forms](https://carfizzi.github.io/fizzy-ui/forms): Signal Forms, Reactive Forms, ngModel, errors
 - [Theming](https://carfizzi.github.io/fizzy-ui/theming): tokens, dark mode, sizes, motion, right-to-left
-- [AI agent](https://carfizzi.github.io/fizzy-ui/agent): Claude uses a form through the agent bridge (tools, confirmation)
+- [AI agent](https://carfizzi.github.io/fizzy-ui/agent): Claude, GPT, Gemini or Grok uses a form through the agent bridge (tools, confirmation)
 
 ## Components
 

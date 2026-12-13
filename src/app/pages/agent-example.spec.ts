@@ -10,8 +10,10 @@ const tool = (name: string, input: object = {}) => ({ type: 'tool_use', id: `cal
 const text = (text: string) => ({ type: 'text', text });
 
 async function setup(...replies: object[]) {
+  const requests: { url: string; headers: Headers; body: Record<string, unknown[]> }[] = [];
   const sent: { messages: { role: string; content: string | Block[] }[] }[] = [];
-  vi.stubGlobal('fetch', (_: unknown, init: RequestInit) => {
+  vi.stubGlobal('fetch', (url: unknown, init: RequestInit) => {
+    requests.push({ url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body as string) });
     sent.push(JSON.parse(init.body as string));
     const { status = 200, ...body } = replies[sent.length - 1] as { status?: number };
     return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-should-retry': 'false' } }));
@@ -28,7 +30,13 @@ async function setup(...replies: object[]) {
   };
   const log = () => [...el.querySelectorAll('[role=log] p')].map((l) => l.textContent!.trim());
   const results = (i: number) => (sent[i].messages.at(-1)!.content as Block[]).map((b) => ({ isError: b['is_error'], ...JSON.parse(b['content'] as string) }));
-  return { fixture, el, button, send, sent, log, results };
+    const choose = async (label: string) => {
+    el.querySelector<HTMLElement>('form fz-select')!.click();
+    await fixture.whenStable();
+    [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent!.trim() === label)!.click();
+    await fixture.whenStable();
+  };
+  return { fixture, el, button, send, sent, requests, log, results, choose };
 }
 
 const FILL = tool('act', {
@@ -99,5 +107,78 @@ describe('AgentExample', () => {
     await vi.waitFor(() => expect(log().at(-1)).toContain('Claude declined'));
     fixture.destroy();
     expect(TestBed.inject(FzAgent).allow).toBeUndefined();
+  });
+
+  // The same conversation in the other providers' formats; `opaque` fields must go back untouched.
+  const steps = JSON.stringify(FILL.input);
+  const OTHERS = [
+    ...[['GPT', 'OpenAI', 'https://api.openai.com/v1/responses'], ['Grok', 'xAI', 'https://api.x.ai/v1/responses']].map(([name, company, url]) => {
+      const call = (name: string, args: string) => [{ type: 'reasoning', encrypted_content: `opaque-${name}` }, { type: 'function_call', call_id: `c-${name}`, name, arguments: args }];
+      return {
+        name, company, url,
+        replies: [{ output: call('snapshot', '{}') }, { output: call('act', steps) }, { output: [{ type: 'message', content: [{ type: 'output_text', text: 'Booked.' }] }] }],
+        history: 'input',
+        reply: call('act', steps),
+        result: { type: 'function_call_output', call_id: 'c-act', output: expect.stringContaining('"ok":true') },
+      };
+    }),
+    (() => {
+      const call = (name: string, args: string) => ({ role: 'assistant', content: null, tool_calls: [{ id: `c-${name}`, type: 'function', function: { name, arguments: args }, extra_content: `opaque-${name}` }] });
+      return {
+        name: 'Gemini', company: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+        replies: [call('snapshot', '{}'), call('act', steps), { role: 'assistant', content: 'Booked.' }].map((message) => ({ choices: [{ finish_reason: 'stop', message }] })),
+        history: 'messages',
+        reply: [call('act', steps)],
+        result: { role: 'tool', tool_call_id: 'c-act', content: expect.stringContaining('"ok":true') },
+      };
+    })(),
+  ];
+
+  it.each(OTHERS)('$name books through the same loop, and gets its own messages back untouched', async (p) => {
+    const { el, button, choose, send, requests, log } = await setup(...p.replies);
+    await choose(`${p.name} (${p.company})`);
+    await send();
+    await vi.waitFor(() => expect(button('Allow')).toBeTruthy());
+    expect(el.textContent).toContain(`${p.name} wants to press “Book”.`);
+    button('Allow')!.click();
+    await vi.waitFor(() => expect(log().at(-1)).toBe(`${p.name}: Booked.`));
+    expect(el.textContent).toContain('Booked: Ada Lovelace, double room, Fri May 03 2030.');
+    expect(requests.map((r) => r.url)).toEqual([p.url, p.url, p.url]);
+    expect(requests[0].headers.get('authorization')).toBe('Bearer sk-test');
+    expect(requests[2].body[p.history].slice(-1 - p.reply.length)).toEqual([...p.reply, p.result]);
+  });
+
+  it('another model starts a new conversation, with its own key', async () => {
+    const { el, choose, send, requests, log } = await setup(reply('end_turn', text('Hi.')), OTHERS[0].replies[2]);
+    await send();
+    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Hi.'));
+    await choose('GPT (OpenAI)');
+    expect(log().at(-1)).toBe('Note: New conversation with GPT.');
+    expect(el.querySelector<HTMLInputElement>('input[type=password]')!.value).toBe('');
+    el.querySelector<HTMLInputElement>('form input:not([type=password])')!.value = 'Hello';
+    await send();
+    await vi.waitFor(() => expect(log().at(-1)).toBe('GPT: Booked.'));
+    expect(requests[1].body['input']).toEqual([{ role: 'user', content: 'Hello' }]);
+  });
+
+  it.each([
+    ['a string', { status: 400, error: 'Incorrect API key provided.' }, 'Note: xAI refused the request: Incorrect API key provided.'],
+    ['an object', { status: 400, error: { message: 'No such model.' } }, 'Note: xAI refused the request: No such model.'],
+    ['a 401', { status: 401, error: 'x' }, 'Note: The API key is not valid.'],
+    ['an empty answer', { status: 200, output: [] }, 'Note: Grok gave no answer.'],
+  ])('reads a problem sent as %s', async (_, answer, note) => {
+    const { choose, send, log } = await setup(answer);
+    await choose('Grok (xAI)');
+    await send();
+    await vi.waitFor(() => expect(log().at(-1)).toBe(note));
+  });
+
+  it('broken arguments go back to the model as an error, not to the page', async () => {
+    const broken = { output: [{ type: 'function_call', call_id: 'c', name: 'act', arguments: '{"steps": [' }] };
+    const { choose, send, requests, log } = await setup(broken, OTHERS[1].replies[2]);
+    await choose('Grok (xAI)');
+    await send();
+    await vi.waitFor(() => expect(log().at(-1)).toBe('Grok: Booked.'));
+    expect(JSON.parse((requests[1].body['input'].at(-1) as { output: string }).output)).toMatchObject({ ok: false, error: { code: 'invalid' } });
   });
 });
