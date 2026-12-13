@@ -677,3 +677,83 @@ describe('FzAgent with grid cells', () => {
     expect(await message('set', { value: 'x' })).toContain('args.row and args.column');
   });
 });
+
+@Component({
+  imports: [FZ_AGENT, FZ_LISTBOX, FZ_MENU, FZ_TABS],
+  template: `
+    <div fzTabs><ul fzTabList fzAgent aria-label="Settings" [(selectedTab)]="tab">
+      <li fzTab value="general">General</li>
+      <li fzTab value="danger" data-agent-confirm>Danger zone</li>
+      <li fzTab value="staff" data-agent-hidden>Staff only</li>
+    </ul>
+    @for (t of ['general', 'danger', 'staff']; track t) { <div fzTabPanel [value]="t"></div> }
+    </div>
+    <ul fzListbox fzAgent [(value)]="plan" aria-label="Plan">
+      <li fzOption value="free" label="Free">Free</li>
+      <li fzOption value="pro" label="Pro" data-agent-confirm>Pro</li>
+      <li fzOption value="internal" label="Internal" data-agent-hidden>Internal</li>
+    </ul>
+    <select fzAgent aria-label="Access">
+      <option value="read">Read</option>
+      <option value="admin" data-agent-confirm>Admin</option>
+      <option value="root" data-agent-hidden>Root</option>
+    </select>
+    <button fzAgent [fzMenuTrigger]="file.menu">File</button>
+    <div fzMenu #file="fzMenu" (itemSelected)="action.set($event)">
+      <div fzMenuItem value="erase" data-agent-confirm>Erase</div>
+      <div fzMenuItem value="debug" data-agent-hidden>Debug</div>
+    </div>
+  `,
+})
+class GuardedHost {
+  readonly tab = signal<string | undefined>('general');
+  readonly plan = signal<string[]>(['free']);
+  readonly action = signal<string | undefined>(undefined);
+}
+
+describe('FzAgent with one guarded item in a control', () => {
+  const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+  beforeAll(() => ['showPopover', 'hidePopover', 'togglePopover'].forEach((m) => (proto[m] ??= () => {})));
+  afterEach(() => (document.body.innerHTML = ''));
+
+  const GUARDED = [['Settings', 'Danger zone'], ['Plan', 'Pro'], ['Access', 'Admin'], ['Access', 'admin']];
+  const HIDDEN_ITEMS = [['Settings', 'Staff only'], ['Plan', 'Internal'], ['Access', 'Root'], ['Access', 'root']];
+
+  async function guarded(allow: FzAgent['allow']) {
+    const fixture = TestBed.createComponent(GuardedHost);
+    await fixture.whenStable();
+    const agent = TestBed.inject(FzAgent);
+    agent.allow = allow;
+    const act = (ref: string, action: string, value: string) => agent.act({ steps: [{ ref, action, args: { value } } as never] });
+    const state = () => [fixture.componentInstance.tab(), fixture.componentInstance.plan()[0], fixture.nativeElement.querySelector('select').value];
+    return { host: fixture.componentInstance, agent, act, state };
+  }
+
+  it('allow is told which step needs a person, and only that one', async () => {
+    const { act, state } = await guarded(({ node }) => !node.confirm);
+    for (const [ref, item] of GUARDED) expect((await act(ref, 'select', item)).error, item).toMatchObject({ code: 'denied' });
+    expect(state()).toEqual(['general', 'free', 'read']);
+    expect(await act('Settings', 'select', 'General')).toMatchObject({ ok: true });
+    expect(await act('Plan', 'select', 'Free')).toMatchObject({ ok: true });
+  });
+
+  it('an approved item is selected', async () => {
+    const { act, state } = await guarded(() => true);
+    for (const [ref, item] of GUARDED) expect(await act(ref, 'select', item), item).toMatchObject({ ok: true });
+    expect(state()).toEqual(['danger', 'pro', 'admin']);
+  });
+
+  it('a hidden item is neither listed nor reachable', async () => {
+    const { host, agent, act, state } = await guarded(() => true);
+    expect(JSON.stringify(agent.snapshot())).not.toMatch(/Staff|Internal|Root/);
+    for (const [ref, item] of HIDDEN_ITEMS) {
+      const { error } = await act(ref, 'select', item);
+      expect(error, item).toMatchObject({ code: 'invalid', message: expect.stringMatching(/^No (tab|option)/) });
+      expect(error!.message.split('. ')[1]).not.toMatch(/Staff|Internal|Root/);
+    }
+    expect((await act('File', 'choose', 'Debug')).error).toMatchObject({ message: 'No item "Debug". Items: Erase.' });
+    expect((await act('File', 'choose', 'Erase')).error).toMatchObject({ message: expect.stringContaining('"Erase" needs a person') });
+    expect(host.action()).toBeUndefined();
+    expect(state()).toEqual(['general', 'free', 'read']);
+  });
+});

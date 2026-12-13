@@ -132,6 +132,7 @@ export class FzAgent {
       // The page may have changed while a person was deciding: act on the row they approved, wherever it is now.
       const now = locate(found, step);
       if (typeof now === 'string') return fail(i, 'invalid', now);
+      if (now.node.confirm && !node.confirm) return fail(i, 'denied', `"${node.label}" needs a person's approval now: try again.`);
 
       // shortcut: a person's change while a step waits for the page is reported as the agent's; track the event target if that matters.
       this.acting = true;
@@ -249,9 +250,9 @@ export class FzAgent {
       case 'remove': {
         const on = step.action === 'select' || step.action === 'expand' || step.action === 'add';
         if (node.kind === 'tree') {
-          const item = await this.treeItem(el, value);
+          const item = await this.treeItem(el, value, node);
           if (typeof item === 'string') return item;
-          const problem = step.action.endsWith('select') ? await this.selectItem(el, item, on, 'tree') : await this.expand(el, item, on);
+          const problem = step.action.endsWith('select') ? await this.selectItem(el, item, on, node) : await this.expand(el, item, on, node);
           if (problem) return problem;
           break;
         }
@@ -260,10 +261,10 @@ export class FzAgent {
         const problem =
           el instanceof HTMLSelectElement ? selectNative(el, label)
           : node.kind === 'tablist' ? selectTab(el, label)
-          : node.kind === 'listbox' ? await this.selectOption(el, label, on)
+          : node.kind === 'listbox' ? await this.selectOption(el, label, on, node)
           : node.kind === 'grid' ? await this.selectRow(el, label, on)
           : node.kind === 'tags' ? await (on ? this.addTag(el, label) : this.removeTag(el, label))
-          : await this.pick(el, label, on);
+          : await this.pick(el, label, on, node);
         if (problem) return problem;
         break;
       }
@@ -290,7 +291,7 @@ export class FzAgent {
   }
 
   /** Opens a popup list (select, multiselect, combobox input) and clicks the option, as a person would. */
-  private async pick(el: Control, label: string, select: boolean): Promise<string | void> {
+  private async pick(el: Control, label: string, select: boolean, node: FzAgentNode): Promise<string | void> {
     if (el instanceof HTMLInputElement) {
       // Type it first: the list filters down to it.
       el.value = label;
@@ -302,15 +303,15 @@ export class FzAgent {
     const close = () => {
       if (el.getAttribute('aria-expanded') === 'true') escape(el);
     };
-    const options = [...list.querySelectorAll<HTMLElement>('[role=option]')];
+    const options = optionsOf(list);
     const option = byText(options, label);
     if (!select && list.getAttribute('aria-multiselectable') !== 'true') {
       close();
       return 'deselect is only for lists with many choices.';
     }
-    if (!option || isDisabled(option)) {
+    if (!option || isDisabled(option) || refused(option, node)) {
       close();
-      return option ? `"${label}" is disabled.` : `No option "${label}". Options: ${options.map(nameText).join(', ') || 'none'}.`;
+      return option ? refused(option, node) || `"${label}" is disabled.` : `No option "${label}". Options: ${options.map(nameText).join(', ') || 'none'}.`;
     }
     // An input always takes the click (its text becomes the option's); a list only when it changes something.
     if (el instanceof HTMLInputElement || (option.getAttribute('aria-selected') === 'true') !== select) press(option);
@@ -319,20 +320,16 @@ export class FzAgent {
   }
 
   /** Opens the menu (or uses the menubar's own items) and clicks through the path of labels. */
-  private async choose(el: Control, { kind, confirm }: FzAgentNode, path: string[]): Promise<string | void> {
+  private async choose(el: Control, node: FzAgentNode, path: string[]): Promise<string | void> {
+    const { kind } = node;
     let menu: HTMLElement | null = kind === 'menubar' ? el : kind === 'contextmenu' ? await this.openContextMenu(el) : await this.open(el);
     let opened: HTMLElement | null = kind === 'menubar' ? null : menu;
     for (const [i, label] of path.entries()) {
-      const items = menu ? menuItems(menu).filter((item) => !item.closest('[data-agent-hidden]')) : [];
+      const items = menu ? menuItems(menu) : [];
       const item = byText(items, label);
-      if (!item || isDisabled(item)) {
+      if (!item || isDisabled(item) || refused(item, node)) {
         if (opened) escape(opened);
-        return item ? `"${label}" is disabled.` : `No item "${label}". Items: ${items.map(nameText).join(', ') || 'none'}.`;
-      }
-      // Items are known only once the menu is open, after allow has answered: refuse rather than skip the person.
-      if (!confirm && item.closest('[data-agent-confirm]')) {
-        if (opened) escape(opened);
-        return `"${label}" needs a person's approval: put data-agent-confirm around what opens the menu.`;
+        return item ? refused(item, node) || `"${label}" is disabled.` : `No item "${label}". Items: ${items.map(nameText).join(', ') || 'none'}.`;
       }
       press(item);
       await this.settle();
@@ -347,12 +344,12 @@ export class FzAgent {
   }
 
   /** An inline listbox (chips too): clicks the option when that changes it. */
-  private async selectOption(list: HTMLElement, label: string, select: boolean): Promise<string | void> {
-    const options = [...list.querySelectorAll<HTMLElement>('[role=option]')].filter((o) => o.closest('[role=listbox]') === list);
+  private async selectOption(list: HTMLElement, label: string, select: boolean, node: FzAgentNode): Promise<string | void> {
+    const options = optionsOf(list);
     const option = byText(options, label);
     if (!option) return `No option "${label}". Options: ${options.map(nameText).join(', ')}.`;
     if (isDisabled(option)) return `"${label}" is disabled.`;
-    return this.selectItem(list, option, select, 'list');
+    return this.selectItem(list, option, select, node);
   }
 
   /**
@@ -360,10 +357,11 @@ export class FzAgent {
    * plain click replaces the selection when it follows focus, so a Ctrl+click goes first (it toggles
    * there); where it changes nothing, the list toggles on a plain click.
    */
-  private async selectItem(list: HTMLElement, item: HTMLElement, select: boolean, what: string): Promise<string | void> {
+  private async selectItem(list: HTMLElement, item: HTMLElement, select: boolean, node: FzAgentNode): Promise<string | void> {
     const multi = list.getAttribute('aria-multiselectable') === 'true';
-    if (!select && !multi) return `deselect is only for a ${what} with many choices.`;
+    if (!select && !multi) return `deselect is only for a ${node.kind === 'tree' ? 'tree' : 'list'} with many choices.`;
     if (isDisabled(item)) return `"${nameText(item)}" is disabled.`;
+    if (refused(item, node)) return refused(item, node);
     const selected = () => item.getAttribute('aria-selected') === 'true';
     for (const ctrlKey of multi ? [true, false] : [false]) {
       if (selected() === select) return;
@@ -374,7 +372,7 @@ export class FzAgent {
   }
 
   /** A tree item by path (expanding each parent on the way) or by label among the items shown. */
-  private async treeItem(tree: HTMLElement, value: unknown): Promise<HTMLElement | string> {
+  private async treeItem(tree: HTMLElement, value: unknown, node: FzAgentNode): Promise<HTMLElement | string> {
     if (typeof value === 'string' || typeof value === 'number') {
       const want = squash(String(value)).toLowerCase();
       const items = treeItems(tree);
@@ -392,7 +390,7 @@ export class FzAgent {
       const item = byText(level, label);
       if (!item) return `No item "${label}"${parent ? ` in "${pathOf(tree, parent)}"` : ''}. Items: ${level.map(nameText).join(', ')}.`;
       if (i < value.length - 1) {
-        const problem = await this.expand(tree, item, true);
+        const problem = await this.expand(tree, item, true, node);
         if (problem) return problem;
       }
       parent = item;
@@ -401,9 +399,10 @@ export class FzAgent {
   }
 
   /** Expands or collapses a tree item with the arrow keys, as a click would also select it. */
-  private async expand(tree: HTMLElement, item: HTMLElement, open: boolean): Promise<string | void> {
+  private async expand(tree: HTMLElement, item: HTMLElement, open: boolean, node: FzAgentNode): Promise<string | void> {
     if (!item.hasAttribute('aria-expanded')) return `"${nameText(item)}" has no children.`;
     if ((item.getAttribute('aria-expanded') === 'true') === open) return;
+    if (refused(item, node)) return refused(item, node);
     item.focus();
     // Aria makes the focused item the active one on focusin, which a window in the background never gets.
     item.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
@@ -502,7 +501,9 @@ export class FzAgent {
  * calendar and a tag input. On a component whose host has no role, it takes the first control inside
  * (`fz-chip-listbox` → its listbox).
  * Mark containers with `data-agent-hidden` (out of reach), `data-agent-confirm` (a person must
- * approve) or `data-agent-secret` (value never read).
+ * approve) or `data-agent-secret` (value never read). The first two also work on one tab, option,
+ * menu item or grid row. Not on `fz-select-item`, `fz-chip` or a tree's nodes, which are data and
+ * leave no element to mark: mark the whole control.
  */
 @Directive({
   selector: '[fzAgent]',
@@ -556,8 +557,9 @@ function describe(control: Pick<FzAgentControl, 'ref' | 'target'>): FzAgentNode 
       break;
     case 'combobox': {
       if (el instanceof HTMLSelectElement) {
-        state['value'] = el.selectedOptions[0] ? squash(el.selectedOptions[0].text) : '';
-        state['options'] = [...el.options].map((o) => squash(o.text));
+        const options = nativeOptions(el);
+        state['value'] = squash(options.find((o) => o.selected)?.text ?? '');
+        state['options'] = options.map((o) => squash(o.text));
         actions = ['select'];
         break;
       }
@@ -565,7 +567,7 @@ function describe(control: Pick<FzAgentControl, 'ref' | 'target'>): FzAgentNode 
       state['value'] = el instanceof HTMLInputElement ? el.value : el.querySelector('[data-placeholder]') ? '' : nameText(el);
       // An open list shows its options; a closed select lists them in data-options (its items are not in the DOM).
       const list = popupOf(el);
-      const options = list ? [...list.querySelectorAll<HTMLElement>('[role=option]')].map(nameText) : listed(el);
+      const options = list ? optionsOf(list).map(nameText) : listed(el);
       if (options) state['options'] = options;
       actions = el instanceof HTMLInputElement ? ['set', 'clear', 'select'] : ['select', 'deselect'];
       break;
@@ -580,7 +582,7 @@ function describe(control: Pick<FzAgentControl, 'ref' | 'target'>): FzAgentNode 
     }
     case 'listbox':
     case 'tree': {
-      const items = kind === 'tree' ? treeItems(el) : [...el.querySelectorAll<HTMLElement>('[role=option]')].filter((o) => o.closest('[role=listbox]') === el);
+      const items = kind === 'tree' ? treeItems(el) : optionsOf(el);
       const text = (i: HTMLElement) => (kind === 'tree' ? pathOf(el, i) : nameText(i));
       const selected = items.filter((i) => i.getAttribute('aria-selected') === 'true').map(text);
       const multi = el.getAttribute('aria-multiselectable') === 'true';
@@ -669,7 +671,12 @@ function locate(control: FzAgentControl, step: FzAgentStep): { el: Control; node
   const el = control.target;
   const node = describe(control)!;
   const { row, column, value } = step.args ?? {};
-  if (node.kind !== 'grid') return { el, node };
+  if (node.kind !== 'grid') {
+    // One item may be guarded, not the whole control: any item the step may mean counts.
+    const named = [value].flat().map((v) => squash(String(v ?? '')).toLowerCase());
+    if (itemsOf(el, node.kind).some((i) => i.closest('[data-agent-confirm]') && namesOf(el, i).some((n) => named.includes(n.toLowerCase())))) node.confirm = true;
+    return { el, node };
+  }
   if (row !== undefined || column !== undefined) {
     const cell = cellControl(el, row, column);
     return typeof cell === 'string' ? cell : { el: cell, node: describe({ ref: control.ref, target: cell })! };
@@ -765,8 +772,38 @@ function popupOf(el: HTMLElement): HTMLElement | null {
   return el.getAttribute('aria-expanded') === 'true' && id ? el.ownerDocument.getElementById(id) : null;
 }
 
+/** What is inside a control and not kept from agents. */
+function reach<T extends HTMLElement>(items: Iterable<T>): T[] {
+  return [...items].filter((i) => !i.closest('[data-agent-hidden]'));
+}
+
+/** A step on an item a person must approve, when only the control was approved (the item was in a closed popup). */
+function refused(item: HTMLElement, node: FzAgentNode): string | undefined {
+  if (!node.confirm && item.closest('[data-agent-confirm]')) return `"${nameText(item)}" needs a person's approval: put data-agent-confirm around the whole control.`;
+  return undefined;
+}
+
+/** The items a control shows without opening anything. */
+function itemsOf(el: Control, kind: FzAgentKind): HTMLElement[] {
+  if (el instanceof HTMLSelectElement) return nativeOptions(el);
+  return kind === 'tablist' ? ownTabs(el) : kind === 'tree' ? treeItems(el) : kind === 'listbox' ? optionsOf(el) : kind === 'menubar' ? menuItems(el) : [];
+}
+
+/** Every name a step can give an item. */
+function namesOf(el: HTMLElement, item: HTMLElement): string[] {
+  return [nameText(item), squash(item.getAttribute('aria-label') ?? ''), pathOf(el, item), ...(item instanceof HTMLOptionElement ? [item.value, squash(item.text)] : [])].filter(Boolean);
+}
+
+function optionsOf(list: HTMLElement): HTMLElement[] {
+  return reach(list.querySelectorAll<HTMLElement>('[role=option]')).filter((o) => o.closest('[role=listbox]') === list);
+}
+
+function nativeOptions(select: HTMLSelectElement): HTMLOptionElement[] {
+  return reach(select.options);
+}
+
 function treeItems(tree: HTMLElement): HTMLElement[] {
-  return [...tree.querySelectorAll<HTMLElement>('[role=treeitem]')].filter((i) => i.closest('[role=tree]') === tree);
+  return reach(tree.querySelectorAll<HTMLElement>('[role=treeitem]')).filter((i) => i.closest('[role=tree]') === tree);
 }
 
 /** "src / app / main.ts": the item's label after its parents'. */
@@ -896,17 +933,18 @@ function tags(el: HTMLElement): HTMLElement[] {
 
 /** A menu's own items: a submenu sits inside its parent menu in the DOM. */
 function menuItems(menu: HTMLElement): HTMLElement[] {
-  return [...menu.querySelectorAll<HTMLElement>('[role^=menuitem]')].filter((i) => i.parentElement?.closest('[role=menu], [role=menubar]') === menu);
+  return reach(menu.querySelectorAll<HTMLElement>('[role^=menuitem]')).filter((i) => i.parentElement?.closest('[role=menu], [role=menubar]') === menu);
 }
 
 function ownTabs(list: HTMLElement): HTMLElement[] {
-  return [...list.querySelectorAll<HTMLElement>('[role=tab]')].filter((t) => t.closest('[role=tablist]') === list);
+  return reach(list.querySelectorAll<HTMLElement>('[role=tab]')).filter((t) => t.closest('[role=tablist]') === list);
 }
 
 function selectNative(select: HTMLSelectElement, label: string): string | void {
   const want = label.trim().toLowerCase();
-  const option = [...select.options].find((o) => !o.disabled && (o.value.toLowerCase() === want || squash(o.text).toLowerCase() === want));
-  if (!option) return `No option "${label}". Options: ${[...select.options].map((o) => squash(o.text)).join(', ')}.`;
+  const options = nativeOptions(select);
+  const option = options.find((o) => !o.disabled && (o.value.toLowerCase() === want || squash(o.text).toLowerCase() === want));
+  if (!option) return `No option "${label}". Options: ${options.map((o) => squash(o.text)).join(', ')}.`;
   select.value = option.value;
   fire(select, 'input');
   fire(select, 'change');
