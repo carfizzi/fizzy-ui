@@ -2,7 +2,7 @@
   "name": "fizzy-ui",
   "version": "22.7.0",
   "description": "shadcn-style Angular components built on @angular/aria. Copy the source, own the code.",
-  "keywords": ["angular", "components", "ui", "aria", "accessibility", "tailwind", "shadcn", "cli"],
+  "keywords": ["angular", "components", "ui", "aria", "accessibility", "tailwind", "shadcn", "cli", "mcp", "ai-agent"],
   "homepage": "https://carfizzi.github.io/fizzy-ui/",
   "repository": { "type": "git", "url": "git+https://github.com/carfizzi/fizzy-ui.git", "directory": "cli" },
   "bugs": "https://github.com/carfizzi/fizzy-ui/issues",

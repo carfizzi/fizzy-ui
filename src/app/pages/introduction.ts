@@ -98,7 +98,14 @@ import { CopyButton } from '../copy-button';
         Each component has unit tests for its keyboard and ARIA behavior, and every example on this site is checked with axe-core.
       </p>
 
-      <h2 class="mt-4 text-xl font-semibold tracking-tight">For AI assistants</h2>
+      <h2 class="mt-4 text-xl font-semibold tracking-tight">For the AI in your app</h2>
+      <p>
+        The <a href="components/agent" class="underline underline-offset-4">agent bridge</a> lets a model read and use your controls as a
+        person would, one approved step at a time. <a href="agent" class="underline underline-offset-4">Try it</a> with Claude, GPT,
+        Gemini or Grok.
+      </p>
+
+      <h2 class="mt-4 text-xl font-semibold tracking-tight">For coding assistants</h2>
       <p>
         <a href="llms.txt" class="underline underline-offset-4">llms.txt</a> lists every component with a link to its page in Markdown
         (install command, usage, keyboard, accessibility notes). Point your coding assistant at it.

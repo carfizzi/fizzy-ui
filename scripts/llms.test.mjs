@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { build, stale } from './llms.mjs';
 
 test('llms: public/llms.txt and public/components/*.md match docs.ts, the demos and the registry (npm run llms)', async () => {
@@ -34,4 +35,13 @@ test('harnesses: each docs.ts harness class is exported by the testing file of i
   const used = new Set(Object.values(registry).flatMap((i) => i.testing ?? []));
   for (const f of readdirSync(new URL('../registry/testing', import.meta.url)).filter((f) => f.endsWith('.harness.ts')))
     assert.ok(used.has(`testing/${f}`), `testing/${f} belongs to a registry item`);
+});
+
+test('README: the table of components lists every registry item', async () => {
+  const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+  const readme = await read('../README.md');
+  const table = readme.slice(readme.indexOf('## Components'), readme.indexOf('### Forms'));
+  const listed = new Set(table.match(/[a-z][a-z-]*/g));
+  const { items } = JSON.parse(await read('../registry/registry.json'));
+  assert.deepEqual(Object.keys(items).filter((name) => !listed.has(name)), []);
 });

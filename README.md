@@ -15,7 +15,8 @@
 <p align="center">
   <a href="https://carfizzi.github.io/fizzy-ui/"><strong>Documentation</strong></a> ·
   <a href="https://carfizzi.github.io/fizzy-ui/components/accordion">Components</a> ·
-  <a href="https://carfizzi.github.io/fizzy-ui/installation">Installation</a>
+  <a href="https://carfizzi.github.io/fizzy-ui/installation">Installation</a> ·
+  <a href="https://carfizzi.github.io/fizzy-ui/agent">AI agent demo</a>
 </p>
 
 <p align="center">
@@ -32,10 +33,10 @@ npx fizzy-ui add button dialog tabs
 
 - **Accessible by default, and checked.** Keyboard, focus and ARIA come from Angular Aria and the CDK, following the WAI-ARIA patterns. Every component has tests for its keyboard and ARIA behavior; [axe-core](https://github.com/dequelabs/axe-core) runs on every docs page and example, with menus, dialogs and popups open too, and the site is not deployed while it finds a violation. Every color preset meets WCAG AA contrast, motion turns into fades under Reduce Motion, and each component page lists its keys, roles and ARIA attributes.
 - **The code is yours.** Like [shadcn/ui](https://ui.shadcn.com), the CLI copies the source into your app. Nothing to upgrade at runtime and no wrapper to fight: change a component by editing its file.
+- **Your users can put an AI on it.** Mark a control with `fzAgent` and any model can read and use it, the way a person would: it picks from your select, moves your calendar, reads your validation errors. Your app decides each step, and a person approves the ones you mark. [Try it with Claude, GPT, Gemini or Grok](https://carfizzi.github.io/fizzy-ui/agent), or see [Agent bridge](#agent-bridge).
 - **Updates that keep your edits.** Owning the code doesn't mean losing fixes: `npx fizzy-ui update` three-way merges the registry's new version into your edited files, and `diff` shows what changed first. See [Updating](#updating).
 - **Modern Angular.** Standalone components, signals, zoneless-ready, safe with SSR and hydration (the docs site is prerendered). Two-way bindings with `[(value)]`. Right-to-left layouts work out of the box.
-- **Ready for AI assistants.** An MCP server (`npx fizzy-ui mcp`) lets coding agents list, read and add components; [`llms.txt`](https://carfizzi.github.io/fizzy-ui/llms.txt) indexes every component, and each page is also served as Markdown (install command, usage, keyboard, accessibility).
-- **Usable by AI agents, under your rules.** The [agent bridge](https://carfizzi.github.io/fizzy-ui/components/agent) lets an agent read your page's controls and fill them in, but only the steps your `allow` policy accepts. Passwords stay unread, and anything you mark is approved by a person first. See [Agent bridge](#agent-bridge).
+- **Your coding assistant knows it.** An MCP server (`npx fizzy-ui mcp`) lets coding agents list, read and add components; [`llms.txt`](https://carfizzi.github.io/fizzy-ui/llms.txt) indexes every component, and each page is also served as Markdown (install command, usage, keyboard, accessibility).
 - **Testable.** `npx fizzy-ui add select --harness` also copies an [Angular CDK test harness](https://material.angular.dev/cdk/test-harnesses/overview) for every interactive component, so your tests drive it like a user: `await (await loader.getHarness(FzSelectHarness)).clickOptions({ text: 'Kiwi' })`.
 - **Works with your forms.** Every control binds with Signal Forms, Reactive Forms or `ngModel`, including value, disabled and touched state, with no ControlValueAccessor. Put it in `fzField` and the error is announced and marks the control `aria-invalid`.
 - **Themeable.** Colors, radius, sizes and motion are CSS variables in one file, with dark mode built in. `npx fizzy-ui init --theme blue` sets a preset (neutral, blue, green, rose, violet, orange), and the [theme editor](https://carfizzi.github.io/fizzy-ui/theming) builds your own; every preset meets WCAG AA contrast, checked by the tests.
@@ -97,11 +98,12 @@ export class App {
 
 | | |
 |---|---|
-| **Forms** | button, input, textarea, label, field, checkbox, switch, radio-group, slider, select, multiselect, combobox, chips, input-group, toggle, toggle-group, calendar, date-picker |
-| **Overlays** | dialog, alert-dialog, sheet, popover, hover-card, tooltip, menu, context-menu, command, toast |
+| **Forms** | button, button-group, input, textarea, label, field, checkbox, switch, radio-group, slider, select, multiselect, combobox, chips, input-group, input-otp, toggle, toggle-group, calendar, date-picker |
+| **Overlays** | dialog, alert-dialog, sheet, popover, hover-card, tooltip, menu, context-menu, command, toast, close-button |
 | **Navigation** | tabs, menubar, navigation-menu, sidebar, breadcrumb, pagination, stepper, toolbar |
 | **Data** | data-table, table, grid, tree, listbox, list-group |
-| **Layout and feedback** | accordion, collapsible, card, separator, skeleton, avatar, badge, alert, progress, spinner |
+| **Layout and feedback** | accordion, collapsible, card, separator, aspect-ratio, scroll-area, skeleton, avatar, badge, kbd, alert, progress, spinner, empty |
+| **AI** | agent |
 | **Blocks** | login-block, settings-block, dashboard-block, table-block |
 
 ### Forms
@@ -141,24 +143,65 @@ See [Data table](https://carfizzi.github.io/fizzy-ui/components/data-table) for 
 
 ### Agent bridge
 
-`npx fizzy-ui add agent` lets an AI agent use the app you built. Mark controls with `fzAgent`, and `FzAgent` gives the agent what a screen reader user gets: each control's label, state, hints and errors, as JSON. The agent sends steps, which run through the DOM like a person's clicks and typing, so your forms and validation react as usual:
+Let an AI use the app you built, through the controls it already has:
+
+<a href="https://carfizzi.github.io/fizzy-ui/agent">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/.github/agent-dark.png">
+    <img src="https://raw.githubusercontent.com/carfizzi/fizzy-ui/main/.github/agent-light.png" alt="A chat asks for a double room with breakfast. Next to it, the booking form is filled in, and the assistant asks to allow or deny pressing Book.">
+  </picture>
+</a>
+
+```sh
+npx fizzy-ui add agent
+```
+
+**1. Mark** what it may use, and what needs a person's yes:
 
 ```html
-<input fzInput fzAgent [formField]="f.email" />
-<div data-agent-confirm><button fzButton fzAgent (click)="pay()">Pay</button></div>
+<input fzInput fzAgent [formField]="f.guest" />
+<fz-select fzAgent [formField]="f.room">…</fz-select>
+<div data-agent-confirm><button fzButton fzAgent (click)="book()">Book</button></div>
 ```
+
+**2. Decide.** Every step asks `allow` first; without it, nothing runs:
 
 ```ts
 const agent = inject(FzAgent);
-agent.allow = ({ node }) => !node.confirm || askThePerson(); // required: every step asks it first
-agent.snapshot(); // { nodes: [{ ref: 'e1', kind: 'textbox', label: 'Email', state: { value: '' }, actions: ['set', 'clear'] }, …] }
-await agent.act({ steps: [{ ref: 'Email', action: 'set', args: { value: 'ada@example.com' } }, { ref: 'Pay', action: 'press' }] });
-agent.subscribe(({ node, source }) => …); // source: 'agent' | 'user'
+agent.allow = ({ step, node }) => !node.confirm || this.askThePerson(step, node);
 ```
 
-See it with a real model in the [AI agent demo](https://carfizzi.github.io/fizzy-ui/agent): Claude, GPT, Gemini or Grok fills in a booking form and waits for your OK before it books (it needs your own API key). The bridge itself has no AI in it: any model that can call functions works.
+**3. Connect a model.** There is no AI in the bridge: it is JSON out, JSON in, so any model that can call functions works. Give it two tools:
 
-Hidden, inert and `data-agent-hidden` controls are out of reach. Passwords, card numbers and one-time codes are never read. It works on native controls and on nearly every interactive component: select, combobox, listbox and chips, tabs, tree, grid rows, date picker, tag input, menus, menubars and context menus. `{ ref: 'Plan', action: 'select', args: { value: 'Pro' } }` opens the list and clicks the option. `{ ref: 'Due', action: 'set', args: { value: '2027-05-14' } }` moves the calendar to May and picks the day. `{ ref: 'Payments', action: 'select', args: { value: 'Grace' } }` ticks the row that shows Grace, and `{ ref: 'Team', action: 'set', args: { row: 'Ada', column: 'City', value: 'Rome' } }` edits one cell; buttons, checkboxes, selects and menus in a cell work the same way. See [Agent bridge](https://carfizzi.github.io/fizzy-ui/components/agent).
+```ts
+agent.snapshot();
+// { nodes: [{ ref: 'e2', kind: 'combobox', label: 'Room', state: { value: '', options: ['Single', 'Double'] }, actions: ['select', 'deselect'] }, …] }
+
+await agent.act({ steps: [
+  { ref: 'Guest name', action: 'set', args: { value: 'Ada Lovelace' } },
+  { ref: 'Room', action: 'select', args: { value: 'Double' } },
+  { ref: 'Book', action: 'press' },
+] });
+```
+
+The [demo](https://carfizzi.github.io/fizzy-ui/agent) does it with Claude, GPT, Gemini and Grok, with your own API key, and shows the code: the [conversation loop](https://github.com/carfizzi/fizzy-ui/blob/main/src/app/pages/agent-example.ts) and the [four providers](https://github.com/carfizzi/fizzy-ui/blob/main/src/app/pages/agent-providers.ts).
+
+| Control | What a step can do |
+|---|---|
+| Inputs, checkbox, switch, radio, slider, buttons | `set`, `clear`, `check`, `uncheck`, `press` |
+| Select, multiselect, combobox, listbox, chips, tabs | `select` (and `deselect`) by label |
+| Date picker, calendar | `set` a date: `'2027-05-14'` |
+| Tag input | `add`, `remove` |
+| Tree | `select`, `expand`, `collapse`, by label or path: `['src', 'app']` |
+| Grid | `select` a row by its text; use the control in a cell with `{ row: 'Ada', column: 'City', value: 'Rome' }` |
+| Menu, menubar, context menu | `choose` an item, or a path: `['Share', 'Email']` |
+
+- **It sees what your users see:** accessible names, hints and errors. Hidden, inert and `data-agent-hidden` content is out of reach.
+- **Secrets stay secret:** passwords, card numbers, one-time codes and anything in `data-agent-secret` are never read.
+- **Your forms don't notice:** steps run through the DOM like clicks and typing, so validation and listeners work as usual.
+- **`agent.subscribe()`** tells you what changed, and whether a person or the agent did it.
+
+See [Agent bridge](https://carfizzi.github.io/fizzy-ui/components/agent) in the docs.
 
 ### Blocks
 
