@@ -269,6 +269,7 @@ function leave(el: HTMLElement, done: () => void): (() => void) | undefined {
       #trigger
       type="button"
       aria-haspopup="dialog"
+      [attr.data-date-picker]="dateKey()"
       [attr.aria-expanded]="open()"
       [attr.aria-controls]="open() ? popupId : null"
       [disabled]="disabled()"
@@ -319,6 +320,11 @@ export class FzDatePicker {
   private readonly trigger = viewChild.required<ElementRef<HTMLElement>>('trigger');
   private readonly popup = viewChild<ElementRef<HTMLElement>>('popup');
   private readonly calendar = viewChild(FzCalendar);
+  /** The value as YYYY-MM-DD ('' when empty), for agents and tests: the button shows it formatted. */
+  protected readonly dateKey = computed(() => {
+    const v = this.value();
+    return v ? iso(v) : '';
+  });
   protected readonly text = computed(() => {
     const v = this.value();
     return v ? new Intl.DateTimeFormat(this.locale, { dateStyle: 'medium' }).format(v) : this.placeholder();

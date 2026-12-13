@@ -78,6 +78,8 @@ export class FzChipListbox<V = unknown> {
 @Component({
   selector: 'fz-chip-input',
   host: {
+    // the agent bridge finds a tag input by it (the host has no role)
+    'data-chip-input': '',
     '[attr.aria-label]': 'null',
     '[attr.data-size]': 'size() ?? null',
     '(focusout)': 'onFocusOut($event)',

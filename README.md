@@ -156,7 +156,7 @@ await agent.act({ steps: [{ ref: 'Email', action: 'set', args: { value: 'ada@exa
 agent.subscribe(({ node, source }) => …); // source: 'agent' | 'user'
 ```
 
-Hidden, inert and `data-agent-hidden` controls are out of reach. Passwords, card numbers and one-time codes are never read. It works on native controls and on select, multiselect, combobox, tabs, menus and menubars: `{ ref: 'Plan', action: 'select', args: { value: 'Pro' } }` opens the list and clicks the option, and `{ ref: 'File', action: 'choose', args: { value: ['Share', 'Email'] } }` goes through a submenu. See [Agent bridge](https://carfizzi.github.io/fizzy-ui/components/agent).
+Hidden, inert and `data-agent-hidden` controls are out of reach. Passwords, card numbers and one-time codes are never read. It works on native controls and on nearly every interactive component: select, combobox, listbox and chips, tabs, tree, grid rows, date picker, tag input, menus and menubars. `{ ref: 'Plan', action: 'select', args: { value: 'Pro' } }` opens the list and clicks the option. `{ ref: 'Due', action: 'set', args: { value: '2027-05-14' } }` moves the calendar to May and picks the day. `{ ref: 'Payments', action: 'select', args: { value: 'Grace' } }` ticks the row that shows Grace. See [Agent bridge](https://carfizzi.github.io/fizzy-ui/components/agent).
 
 ### Blocks
 

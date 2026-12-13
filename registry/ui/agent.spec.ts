@@ -3,7 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FormField, form } from '@angular/forms/signals';
 import { FZ_AGENT, FzAgent, FzAgentChange } from './agent';
+import { FZ_DATE_PICKER } from './calendar';
+import { FZ_CHECKBOX } from './checkbox';
+import { FZ_CHIPS } from './chips';
 import { FZ_COMBOBOX } from './combobox';
+import { FZ_GRID } from './grid';
+import { FZ_LISTBOX } from './listbox';
+import { FZ_TREE, FzTreeNode } from './tree';
 import { FZ_FIELD } from './field';
 import { FZ_MENU } from './menu';
 import { FZ_MULTISELECT, FZ_SELECT } from './select';
@@ -328,5 +334,169 @@ describe('FzAgent with Aria components', () => {
     password.click();
     await fixture.whenStable();
     expect(changes.map((c) => [c.node.label, c.node.state['value'], c.source])).toEqual([['Settings', 'Password', 'user']]);
+  });
+});
+
+@Component({
+  imports: [FZ_AGENT, FZ_CHECKBOX, FZ_CHIPS, FZ_DATE_PICKER, FZ_FIELD, FZ_GRID, FZ_LISTBOX, FZ_TREE],
+  template: `
+    <ul fzListbox fzAgent multi [(value)]="fruits" aria-label="Fruits">
+      @for (f of ['Apple', 'Kiwi', 'Mango']; track f) {
+        <li fzOption [value]="f" [label]="f">{{ f }}</li>
+      }
+    </ul>
+    <ul fzListbox fzAgent multi selectionMode="explicit" [(value)]="colors" aria-label="Colors">
+      @for (c of ['Red', 'Blue']; track c) {
+        <li fzOption [value]="c" [label]="c">{{ c }}</li>
+      }
+    </ul>
+    <fz-chip-listbox fzAgent multiple [(value)]="diet" aria-label="Diet">
+      <fz-chip value="vegan" label="Vegan" />
+      <fz-chip value="halal" label="Halal" disabled />
+    </fz-chip-listbox>
+    <div fzField>
+      <label>Tags</label>
+      <fz-chip-input fzAgent [(value)]="tags" />
+    </div>
+    <fz-tree fzAgent [nodes]="files" [(value)]="file" aria-label="Files" />
+    <table fzGrid fzAgent aria-label="Payments">
+      <tr fzGridRow>
+        <th fzGridCell role="columnheader"></th>
+        <th fzGridCell role="columnheader">Name</th>
+        <th fzGridCell role="columnheader">Status</th>
+      </tr>
+      @for (p of payments; track p.name) {
+        <tr fzGridRow>
+          <td fzGridCell>
+            <input type="checkbox" fzCheckbox fzGridCellWidget [attr.aria-label]="'Select ' + p.name" [checked]="picked().includes(p.name)" (change)="toggle(p.name)" />
+          </td>
+          <td fzGridCell>{{ p.name }}</td>
+          <td fzGridCell>{{ p.status }}</td>
+        </tr>
+      }
+    </table>
+    <div fzField>
+      <label>Due</label>
+      <fz-date-picker fzAgent [(value)]="due" [min]="min" [dateDisabled]="sunday" />
+    </div>
+  `,
+})
+class MoreHost {
+  readonly fruits = signal<string[]>(['Apple']);
+  readonly colors = signal<string[]>([]);
+  readonly diet = signal<string[]>([]);
+  readonly tags = signal<string[]>(['urgent']);
+  readonly file = signal<string[]>([]);
+  readonly files: FzTreeNode<string>[] = [
+    {
+      value: 'src',
+      label: 'src',
+      children: [
+        { value: 'app', label: 'app', children: [{ value: 'main', label: 'main.ts' }, { value: 'app-readme', label: 'README.md' }] },
+        { value: 'readme', label: 'README.md' },
+      ],
+    },
+    { value: 'license', label: 'LICENSE' },
+  ];
+  readonly payments = [
+    { name: 'Ada', status: 'Paid' },
+    { name: 'Grace', status: 'Pending' },
+    { name: 'Alan', status: 'Paid' },
+  ];
+  readonly picked = signal<string[]>([]);
+  readonly due = signal<Date | null>(new Date(2026, 2, 3));
+  readonly min = new Date(2026, 0, 1);
+  readonly sunday = (d: Date) => d.getDay() === 0;
+  toggle(name: string) {
+    this.picked.update((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
+  }
+}
+
+describe('FzAgent with lists, trees, grids, chips and dates', () => {
+  const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+  beforeAll(() => ['showPopover', 'hidePopover', 'togglePopover'].forEach((m) => (proto[m] ??= () => {})));
+  afterEach(() => (document.body.innerHTML = ''));
+
+  async function more() {
+    const fixture = TestBed.createComponent(MoreHost);
+    await fixture.whenStable();
+    const agent = TestBed.inject(FzAgent);
+    agent.allow = () => true;
+    const node = (label: string) => agent.snapshot().nodes.find((n) => n.label === label)!;
+    const act = (ref: string, action: string, value?: string | string[]) => agent.act({ steps: [{ ref, action, args: { value } } as never] });
+    return { fixture, host: fixture.componentInstance, agent, node, act };
+  }
+
+  it('describes them, a component host standing for the control inside it', async () => {
+    const { node } = await more();
+    expect(node('Fruits')).toMatchObject({ kind: 'listbox', state: { value: ['Apple'], options: ['Apple', 'Kiwi', 'Mango'] }, actions: ['select', 'deselect'] });
+    expect(node('Diet')).toMatchObject({ kind: 'listbox', state: { value: [], options: ['Vegan', 'Halal'] } });
+    expect(node('Tags')).toMatchObject({ kind: 'tags', state: { value: ['urgent'] }, actions: ['add', 'remove'] });
+    expect(node('Files')).toMatchObject({ kind: 'tree', state: { value: '', options: ['src', 'LICENSE'] }, actions: ['select', 'expand', 'collapse'] });
+    expect(node('Payments')).toMatchObject({
+      kind: 'grid',
+      state: { columns: ['', 'Name', 'Status'], rows: ['Ada | Paid', 'Grace | Pending', 'Alan | Paid'], selected: [] },
+    });
+    expect(node('Due')).toMatchObject({ kind: 'date', state: { value: '2026-03-03' }, actions: ['set'] });
+  });
+
+  it('a list with many choices adds and removes, whether a click follows focus or toggles', async () => {
+    const { host, act } = await more();
+    await act('Fruits', 'select', 'Kiwi');
+    expect(host.fruits()).toEqual(['Apple', 'Kiwi']); // a plain click would have replaced Apple
+    await act('Fruits', 'deselect', 'Apple');
+    expect(host.fruits()).toEqual(['Kiwi']);
+    await act('Colors', 'select', 'Red');
+    await act('Colors', 'select', 'Blue');
+    expect(host.colors()).toEqual(['Red', 'Blue']);
+    await act('Diet', 'select', 'Vegan');
+    expect(host.diet()).toEqual(['vegan']);
+    expect((await act('Diet', 'select', 'Halal')).error).toMatchObject({ message: '"Halal" is disabled.' });
+  });
+
+  it('a tree: selects by path, expanding the parents on the way; a label must be unique among the items shown', async () => {
+    const { host, node, act } = await more();
+    expect(await act('Files', 'select', ['src', 'app', 'main.ts'])).toMatchObject({ ok: true });
+    expect(host.file()).toEqual(['main']);
+    expect(node('Files').state).toMatchObject({ value: 'src / app / main.ts' });
+    expect((await act('Files', 'select', 'README.md')).error).toMatchObject({ message: '"README.md" is in 2 places: src / app / README.md, src / README.md. Use the path.' });
+    expect(await act('Files', 'select', 'src / README.md')).toMatchObject({ ok: true }); // a path as the snapshot lists it
+    expect(host.file()).toEqual(['readme']);
+    expect(await act('Files', 'collapse', 'src')).toMatchObject({ ok: true });
+    expect(node('Files').state['options']).toEqual(['src', 'LICENSE']);
+    expect((await act('Files', 'expand', 'LICENSE')).error).toMatchObject({ message: '"LICENSE" has no children.' });
+    expect((await act('Files', 'select', 'main.ts')).error).toMatchObject({ code: 'invalid', message: expect.stringContaining('Expand a parent') });
+  });
+
+  it('a grid row, by the text of one of its cells: its checkbox is clicked', async () => {
+    const { host, node, act } = await more();
+    expect(await act('Payments', 'select', 'Grace')).toMatchObject({ ok: true });
+    expect(host.picked()).toEqual(['Grace']);
+    expect(node('Payments').state['selected']).toEqual(['Grace | Pending']);
+    expect((await act('Payments', 'select', 'Paid')).error).toMatchObject({ message: '2 rows match "Paid": Ada | Paid; Alan | Paid. Use a cell only one row has.' });
+    await act('Payments', 'select', 'Alan | Paid');
+    await act('Payments', 'deselect', 'Grace');
+    expect(host.picked()).toEqual(['Alan']);
+  });
+
+  it('a tag input: types and presses Enter to add, clicks the remove button', async () => {
+    const { host, act } = await more();
+    await act('Tags', 'add', 'billing');
+    expect(host.tags()).toEqual(['urgent', 'billing']);
+    await act('Tags', 'remove', 'urgent');
+    expect(host.tags()).toEqual(['billing']);
+    expect((await act('Tags', 'remove', 'nope')).error).toMatchObject({ message: 'No tag "nope". Tags: billing.' });
+  });
+
+  it('a date picker: opens, moves to the month and picks the day; refuses what it does not allow', async () => {
+    const { host, node, act } = await more();
+    expect(await act('Due', 'set', '2027-05-14')).toMatchObject({ ok: true, results: [{ state: { value: '2027-05-14' } }] });
+    expect(host.due()).toEqual(new Date(2027, 4, 14));
+    expect(node('Due').state['expanded']).toBeUndefined();
+    expect((await act('Due', 'set', '2025-12-01')).error).toMatchObject({ message: '2025-12-01 is outside the dates it allows.' });
+    expect((await act('Due', 'set', '2027-05-16')).error).toMatchObject({ message: '2027-05-16 cannot be picked.' }); // a Sunday
+    expect((await act('Due', 'set', 'tomorrow')).error).toMatchObject({ message: 'set needs args.value as a date: YYYY-MM-DD.' });
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(host.due()).toEqual(new Date(2027, 4, 14));
   });
 });
