@@ -35,6 +35,7 @@ npx fizzy-ui add button dialog tabs
 - **Updates that keep your edits.** Owning the code doesn't mean losing fixes: `npx fizzy-ui update` three-way merges the registry's new version into your edited files, and `diff` shows what changed first. See [Updating](#updating).
 - **Modern Angular.** Standalone components, signals, zoneless-ready, safe with SSR and hydration (the docs site is prerendered). Two-way bindings with `[(value)]`. Right-to-left layouts work out of the box.
 - **Ready for AI assistants.** An MCP server (`npx fizzy-ui mcp`) lets coding agents list, read and add components; [`llms.txt`](https://carfizzi.github.io/fizzy-ui/llms.txt) indexes every component, and each page is also served as Markdown (install command, usage, keyboard, accessibility).
+- **Usable by AI agents, under your rules.** The [agent bridge](https://carfizzi.github.io/fizzy-ui/components/agent) lets an agent read your page's controls and fill them in, but only the steps your `allow` policy accepts. Passwords stay unread, and anything you mark is approved by a person first. See [Agent bridge](#agent-bridge).
 - **Testable.** `npx fizzy-ui add select --harness` also copies an [Angular CDK test harness](https://material.angular.dev/cdk/test-harnesses/overview) for every interactive component, so your tests drive it like a user: `await (await loader.getHarness(FzSelectHarness)).clickOptions({ text: 'Kiwi' })`.
 - **Works with your forms.** Every control binds with Signal Forms, Reactive Forms or `ngModel`, including value, disabled and touched state, with no ControlValueAccessor. Put it in `fzField` and the error is announced and marks the control `aria-invalid`.
 - **Themeable.** Colors, radius, sizes and motion are CSS variables in one file, with dark mode built in. `npx fizzy-ui init --theme blue` sets a preset (neutral, blue, green, rose, violet, orange), and the [theme editor](https://carfizzi.github.io/fizzy-ui/theming) builds your own; every preset meets WCAG AA contrast, checked by the tests.
@@ -137,6 +138,25 @@ table = fzDataTable({ data: this.payments, pageSize: 10, key: (p) => p.id });
 ```
 
 See [Data table](https://carfizzi.github.io/fizzy-ui/components/data-table) for the full example with selection.
+
+### Agent bridge
+
+`npx fizzy-ui add agent` lets an AI agent use the app you built. Mark controls with `fzAgent`, and `FzAgent` gives the agent what a screen reader user gets: each control's label, state, hints and errors, as JSON. The agent sends steps, which run through the DOM like a person's clicks and typing, so your forms and validation react as usual:
+
+```html
+<input fzInput fzAgent [formField]="f.email" />
+<div data-agent-confirm><button fzButton fzAgent (click)="pay()">Pay</button></div>
+```
+
+```ts
+const agent = inject(FzAgent);
+agent.allow = ({ node }) => !node.confirm || askThePerson(); // required: every step asks it first
+agent.snapshot(); // { nodes: [{ ref: 'e1', kind: 'textbox', label: 'Email', state: { value: '' }, actions: ['set', 'clear'] }, …] }
+await agent.act({ steps: [{ ref: 'Email', action: 'set', args: { value: 'ada@example.com' } }, { ref: 'Pay', action: 'press' }] });
+agent.subscribe(({ node, source }) => …); // source: 'agent' | 'user'
+```
+
+Hidden, inert and `data-agent-hidden` controls are out of reach. Passwords, card numbers and one-time codes are never read. Native controls only for now. See [Agent bridge](https://carfizzi.github.io/fizzy-ui/components/agent).
 
 ### Blocks
 

@@ -20,6 +20,7 @@ A CLI copies each component's source into the app (`src/app/ui/`); the user owns
 ## Components
 
 - [Accordion](https://carfizzi.github.io/fizzy-ui/components/accordion.md): Stacked headings that show and hide a section of content.
+- [Agent bridge](https://carfizzi.github.io/fizzy-ui/components/agent.md): Lets an AI agent read and use the controls of your page, step by step, under your rules.
 - [Alert](https://carfizzi.github.io/fizzy-ui/components/alert.md): A callout for a message that needs attention.
 - [Alert dialog](https://carfizzi.github.io/fizzy-ui/components/alert-dialog.md): A modal that asks to confirm an action.
 - [Aspect ratio](https://carfizzi.github.io/fizzy-ui/components/aspect-ratio.md): Keeps content at a width-to-height ratio.

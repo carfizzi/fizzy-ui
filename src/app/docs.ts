@@ -40,6 +40,18 @@ export const DOCS: ComponentDoc[] = [
     a11y: ['Each heading is a button with aria-expanded and aria-controls pointing at its region.', 'Collapsed panels are inert, so their content is out of the tab order.'],
   },
   {
+    name: 'agent',
+    title: 'Agent bridge',
+    description: 'Lets an AI agent read and use the controls of your page, step by step, under your rules.',
+    file: 'agent.ts',
+    load: () => all(import('./demos/agent'), import('./demos/agent', { with: { loader: 'text' } }), import('../../registry/ui/agent', { with: { loader: 'text' } })),
+    a11y: [
+      'Agents see what people see: each control by its accessible name (the same label a screen reader reads), its hints and errors (aria-describedby), and nothing that is hidden, inert or aria-hidden (the page behind a modal).',
+      'Steps act as a person would, through the DOM (a click, typing then leaving the field), so forms, validation and your listeners run as usual.',
+      'Nothing runs without your allow policy. Put data-agent-confirm around what a person must approve, data-agent-hidden around what agents must not reach; passwords, card numbers and one-time codes are never read.',
+    ],
+  },
+  {
     name: 'alert',
     title: 'Alert',
     description: 'A callout for a message that needs attention.',

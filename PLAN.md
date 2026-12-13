@@ -144,7 +144,8 @@ In priority order. Each one needs the usual four pieces (file, `registry.json`, 
   - Safety: `allow(step, {signal})` required (may be async, for a confirm UI); markup `data-agent-confirm` (needs a person), `data-agent-hidden`, `data-agent-secret` (password, card, OTP secret by default).
   - Registration in `afterNextRender` (prerendered site). Optional later: WebMCP adapter (`document.modelContext.registerTool`: `snapshot`, `act`, `query`; only if the API exists; its input schemas are ours to define).
   - Not taking: paginated `query`, history/undo, run-on-server.
-  - First step: prototype with `fz-input` + `fz-checkbox`, spec, demo. Ties in with the MCP and AI Elements ideas (MCP serves agents that build with fizzy-ui; the bridge serves agents that use the built app)
+  - [x] Prototype (Dec 13, 2026): `registry/ui/agent.ts` for native controls (input, textarea, number, range, checkbox, switch, radio, single select, button), label + aria-describedby (errors) read like a screen reader, hidden/inert/aria-hidden out of reach, `allow` with `{signal}`, `data-agent-confirm/hidden/secret`, `whenStable()` between steps (a step reaches what the previous one revealed), blur after a value so errors show. Spec, demo (fake agent console with an Allow/Deny prompt), README. Checked in Chrome: typing logged as `user`, Run stops on the prompt, Allow subscribes, a bad email comes back in `description`
+  - [ ] Next: Aria components through their own API (select, combobox, tabs, menu…), grid rows by text, WebMCP adapter. Ties in with the MCP and AI Elements ideas (MCP serves agents that build with fizzy-ui; the bridge serves agents that use the built app)
 - [ ] **AI Elements** (agent UIs): chat message, conversation (scroll to bottom), prompt input, reasoning/tool-call blocks, streaming text, sources, code block; built on existing pieces (`field`, `scroll-area`, `collapsible`, `toast`)
 
 ## Phase 10: big pieces

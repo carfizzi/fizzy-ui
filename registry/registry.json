@@ -65,6 +65,7 @@
     "aspect-ratio": { "files": ["ui/aspect-ratio.ts"], "dependencies": [] },
     "empty": { "files": ["ui/empty.ts"], "dependencies": [] },
     "input-otp": { "files": ["ui/input-otp.ts"], "testing": ["testing/input-otp.harness.ts"], "dependencies": [] },
-    "scroll-area": { "files": ["ui/scroll-area.ts"], "dependencies": [] }
+    "scroll-area": { "files": ["ui/scroll-area.ts"], "dependencies": [] },
+    "agent": { "files": ["ui/agent.ts"], "dependencies": [] }
   }
 }
