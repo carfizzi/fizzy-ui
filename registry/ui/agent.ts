@@ -34,8 +34,11 @@ export interface FzAgentStep {
    * select, deselect, add and remove; a grid row by the text of one of its cells; a tree item by
    * label or path (`["src", "app"]`, or a path as the snapshot lists it); a menu item label for
    * choose, or a path through submenus (`["Share", "Email"]`).
+   * In a grid, `row` and `column` make the step act on the control inside a cell, with the actions
+   * that control takes: `row` is the text of one of the row's cells (none: the header row), `column`
+   * a column's title or the control's own label (`{ row: 'Ada', column: 'City', value: 'Rome' }`).
    */
-  args?: { value?: string | number | string[] };
+  args?: { value?: string | number | string[]; row?: string | number; column?: string | number };
 }
 
 export interface FzAgentError {
@@ -67,6 +70,8 @@ export type FzAgentAllow = (check: { step: FzAgentStep; node: FzAgentNode }, opt
 const SECRET_AUTOCOMPLETE = /\b(current-password|new-password|one-time-code|cc-number|cc-csc)\b/;
 // Out of reach for agents, as for people: hidden panels, the page behind a modal (inert / aria-hidden).
 const HIDDEN = '[data-agent-hidden], [hidden], [inert], [aria-hidden=true]';
+const POPUP = '[role=menu], [role=listbox], [role=dialog]';
+const CONTROLS = 'input, textarea, select, button, [role], [data-chip-input]';
 type Control = HTMLElement & Partial<Pick<HTMLInputElement, 'value' | 'disabled' | 'type'>>;
 let nextRef = 0;
 
@@ -109,10 +114,13 @@ export class FzAgent {
       if (typeof step?.ref !== 'string' || typeof step.action !== 'string') return fail(i, 'invalid', 'A step needs a ref and an action.');
       const found = this.find(step.ref);
       if (!(found instanceof FzAgentControl)) return fail(i, found.code, found.message, found.candidates);
-      const node = describe(found)!;
+      const at = locate(found, step);
+      if (typeof at === 'string') return fail(i, 'invalid', at);
+      const { node } = at;
       if (!node.actions.includes(step.action)) {
         const takes = node.actions.length ? `takes ${node.actions.join(', ')}` : `takes nothing while ${node.state['disabled'] ? 'disabled' : 'read-only'}`;
-        return fail(i, 'unsupported', `"${node.label}" (${node.kind}) ${takes}.`);
+        const hint = node.kind === 'grid' ? ' Give args.row and args.column to act on a cell.' : '';
+        return fail(i, 'unsupported', `"${node.label}" (${node.kind}) ${takes}.${hint}`);
       }
       if (!this.allow) return fail(i, 'denied', 'No allow policy: set FzAgent.allow first.');
       const allowed = await Promise.resolve()
@@ -121,10 +129,14 @@ export class FzAgent {
       if (signal.aborted) return fail(i, 'aborted', 'Aborted.');
       if (!allowed) return fail(i, 'denied', `Not allowed: ${step.action} "${node.label}".`);
 
+      // The page may have changed while a person was deciding: act on the row they approved, wherever it is now.
+      const now = locate(found, step);
+      if (typeof now === 'string') return fail(i, 'invalid', now);
+
       // shortcut: a person's change while a step waits for the page is reported as the agent's; track the event target if that matters.
       this.acting = true;
       try {
-        const problem = await this.run(found.target, node, step);
+        const problem = await this.run(now.el, now.node, step);
         // Let the page react (errors, controls an @if reveals) before the next step reads it.
         await this.settle();
         this.changed(found);
@@ -132,7 +144,7 @@ export class FzAgent {
       } finally {
         this.acting = false;
       }
-      results.push(describe(found)!);
+      results.push(describe(now.el.isConnected ? { ref: found.ref, target: now.el } : found)!);
     }
     return { ok: true, done: request.steps.length, results };
   }
@@ -156,7 +168,7 @@ export class FzAgent {
         subtree: true,
         childList: true,
         characterData: true,
-        attributeFilter: ['aria-selected', 'aria-checked', 'aria-pressed', 'data-date-picker'],
+        attributeFilter: ['aria-selected', 'aria-checked', 'aria-pressed', 'aria-sort', 'data-date-picker'],
       });
     });
   }
@@ -218,6 +230,12 @@ export class FzAgent {
         if (typeof next !== 'string' && typeof next !== 'number') return 'set needs args.value (text or number).';
         if ((el.type === 'number' || el.type === 'range') && (next === '' ? step.action === 'set' : !Number.isFinite(Number(next))))
           return `"${next}" is not a number.`;
+        if (el.closest('[role=grid]')) {
+          // An editable cell starts editing on the first key typed, once Aria knows it has focus.
+          el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+          key(el, /^[a-z0-9]/i.exec(String(next))?.[0] ?? '0');
+          await this.settle();
+        }
         el.value = String(next);
         fire(el, 'input');
         fire(el, 'change');
@@ -252,7 +270,7 @@ export class FzAgent {
       case 'choose': {
         const path = Array.isArray(value) ? value.map(String) : typeof value === 'string' ? [value] : [];
         if (!path.length) return 'choose needs args.value: an item label, or a path of labels through submenus.';
-        return this.choose(el, node.kind, path);
+        return this.choose(el, node, path);
       }
       // A click, as a person: a native checkbox toggles, then fires input and change.
       case 'check':
@@ -301,15 +319,20 @@ export class FzAgent {
   }
 
   /** Opens the menu (or uses the menubar's own items) and clicks through the path of labels. */
-  private async choose(el: Control, kind: FzAgentKind, path: string[]): Promise<string | void> {
+  private async choose(el: Control, { kind, confirm }: FzAgentNode, path: string[]): Promise<string | void> {
     let menu: HTMLElement | null = kind === 'menubar' ? el : kind === 'contextmenu' ? await this.openContextMenu(el) : await this.open(el);
     let opened: HTMLElement | null = kind === 'menubar' ? null : menu;
     for (const [i, label] of path.entries()) {
-      const items = menu ? menuItems(menu) : [];
+      const items = menu ? menuItems(menu).filter((item) => !item.closest('[data-agent-hidden]')) : [];
       const item = byText(items, label);
       if (!item || isDisabled(item)) {
         if (opened) escape(opened);
         return item ? `"${label}" is disabled.` : `No item "${label}". Items: ${items.map(nameText).join(', ') || 'none'}.`;
+      }
+      // Items are known only once the menu is open, after allow has answered: refuse rather than skip the person.
+      if (!confirm && item.closest('[data-agent-confirm]')) {
+        if (opened) escape(opened);
+        return `"${label}" needs a person's approval: put data-agent-confirm around what opens the menu.`;
       }
       press(item);
       await this.settle();
@@ -392,16 +415,10 @@ export class FzAgent {
 
   /** A grid row, found by the text of one of its cells: its checkbox, or the row itself, is clicked. */
   private async selectRow(grid: HTMLElement, text: string, select: boolean): Promise<string | void> {
-    const rows = gridRows(grid);
-    const want = squash(text).toLowerCase();
-    const matches = rows.filter((r) => rowText(r).toLowerCase() === want || rowCells(r).some((c) => cellText(c).toLowerCase() === want));
-    if (matches.length !== 1) {
-      const list = (matches.length ? matches : rows).slice(0, 10).map(rowText).join('; ');
-      return matches.length ? `${matches.length} rows match "${text}": ${list}. Use a cell only one row has.` : `No row has "${text}". Rows: ${list || 'none'}.`;
-    }
-    const row = matches[0];
+    const row = findRow(grid, text);
+    if (typeof row === 'string') return row;
     if (rowSelected(row) === select) return;
-    const box = row.querySelector<HTMLInputElement>('input[type=checkbox]');
+    const box = rowBox(row);
     if (box?.disabled) return `The row "${rowText(row)}" cannot be selected.`;
     press(box ?? rowCells(row)[0] ?? row);
     await this.settle();
@@ -480,9 +497,10 @@ export class FzAgent {
  * `<ul fzTabList fzAgent>`, `<fz-tree fzAgent>`, `<table fzGrid fzAgent>`, `<fz-date-picker fzAgent>`…
  * Works on native inputs (text, email, number, range, checkbox, switch, radio…), textareas, single
  * selects and buttons, and on the element that carries the role: combobox (select, multiselect,
- * combobox input), listbox (chips too), tablist, tree, grid (rows by their text), menubar, a button
- * that opens a menu, a right-click area (`fzContextMenu`); and on a date picker, a calendar and a tag input. On a component whose host
- * has no role, it takes the first control inside (`fz-chip-listbox` → its listbox).
+ * combobox input), listbox (chips too), tablist, tree, grid (its rows and the controls in its cells),
+ * menubar, a button that opens a menu, a right-click area (`fzContextMenu`); and on a date picker, a
+ * calendar and a tag input. On a component whose host has no role, it takes the first control inside
+ * (`fz-chip-listbox` → its listbox).
  * Mark containers with `data-agent-hidden` (out of reach), `data-agent-confirm` (a person must
  * approve) or `data-agent-secret` (value never read).
  */
@@ -498,7 +516,7 @@ export class FzAgentControl {
   /** The element agents act on: the host, or the first control inside it. */
   get target(): Control {
     if (kindOf(this.el)) return this.el;
-    return [...this.el.querySelectorAll<Control>('input, textarea, select, button, [role], [data-chip-input]')].find((e) => kindOf(e)) ?? this.el;
+    return [...this.el.querySelectorAll<Control>(CONTROLS)].find((e) => kindOf(e)) ?? this.el;
   }
 
   constructor() {
@@ -508,7 +526,7 @@ export class FzAgentControl {
   }
 }
 
-function describe(control: FzAgentControl): FzAgentNode | null {
+function describe(control: Pick<FzAgentControl, 'ref' | 'target'>): FzAgentNode | null {
   const el = control.target;
   const kind = kindOf(el);
   if (!kind) return null;
@@ -521,8 +539,7 @@ function describe(control: FzAgentControl): FzAgentNode | null {
     case 'textbox':
     case 'spinbutton':
     case 'slider':
-      if (secret) state['filled'] = !!input.value;
-      else state['value'] = kind === 'slider' && input.value !== '' ? Number(input.value) : input.value;
+      state['value'] = kind === 'slider' && input.value !== '' ? Number(input.value) : input.value;
       for (const key of ['min', 'max', 'step'] as const) if (kind !== 'textbox' && input[key]) state[key] = Number(input[key]);
       actions = kind === 'slider' ? ['set'] : ['set', 'clear'];
       break;
@@ -575,10 +592,17 @@ function describe(control: FzAgentControl): FzAgentNode | null {
     }
     case 'grid': {
       const rows = gridRows(el);
-      state['columns'] = [...el.querySelectorAll<HTMLElement>('[role=columnheader]')].filter((c) => c.closest('[role=grid]') === el).map(nameText);
+      const heads = headerCells(el);
+      const titles = heads.map(cellTitle);
+      state['columns'] = titles;
       // shortcut: only the rows on the page (pagination, virtual scrolling); page through with the pagination's buttons.
       state['rows'] = rows.map(rowText);
       state['selected'] = rows.filter(rowSelected).map(rowText);
+      const sorted = heads.findIndex((h) => /cending$/.test(h.getAttribute('aria-sort') ?? ''));
+      if (sorted >= 0) state['sort'] = `${titles[sorted]} ${heads[sorted].getAttribute('aria-sort')}`;
+      // what args.column can name, with the actions each takes
+      state['headerControls'] = cellControls([heads], titles);
+      state['cellControls'] = cellControls(rows.map(rowCells), titles, rows.map(rowBox));
       actions = ['select', 'deselect'];
       break;
     }
@@ -605,9 +629,14 @@ function describe(control: FzAgentControl): FzAgentNode | null {
       actions = ['true', 'menu'].includes(el.getAttribute('aria-haspopup') ?? '') ? ['press', 'choose'] : ['press'];
       break;
   }
+  if (secret) {
+    if ('value' in state) state['filled'] = Array.isArray(state['value']) ? state['value'].length > 0 : state['value'] !== '';
+    for (const key of ['value', 'checked', 'indeterminate', 'rows', 'selected', 'pressed']) delete state[key];
+  }
   // A tag input is named, described and disabled through its text field.
   const named: Control = (kind === 'tags' && el.querySelector('input')) || el;
-  const disabled = isDisabled(named);
+  // a disabled grid cell, or grid, disables the control inside
+  const disabled = isDisabled(named) || !!named.closest('[role=grid][aria-disabled=true], [role=grid] [aria-disabled=true]');
   const readonly = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.readOnly && !['checkbox', 'radio'].includes(el.type) : false;
   if (disabled) state['disabled'] = true;
   if (readonly) state['readonly'] = true;
@@ -627,9 +656,29 @@ function describe(control: FzAgentControl): FzAgentNode | null {
   };
 }
 
-/** What counts as a change: not the options a popup offers while it is open. */
+/** What counts as a change: not what the control offers (a popup's options while open, a grid's controls). */
 function stateKey(node: FzAgentNode | null) {
-  return JSON.stringify(node && { ...node.state, options: undefined });
+  return JSON.stringify(node && { ...node.state, options: undefined, headerControls: undefined, cellControls: undefined });
+}
+
+/**
+ * What a step acts on: the control, or the one inside a grid cell. Found before `allow` is asked, so
+ * the policy sees the cell's own control, or the row's, with its `data-agent-confirm`.
+ */
+function locate(control: FzAgentControl, step: FzAgentStep): { el: Control; node: FzAgentNode } | string {
+  const el = control.target;
+  const node = describe(control)!;
+  const { row, column, value } = step.args ?? {};
+  if (node.kind !== 'grid') return { el, node };
+  if (row !== undefined || column !== undefined) {
+    const cell = cellControl(el, row, column);
+    return typeof cell === 'string' ? cell : { el: cell, node: describe({ ref: control.ref, target: cell })! };
+  }
+  if (typeof value === 'string' || typeof value === 'number') {
+    const found = findRow(el, String(value));
+    if (typeof found !== 'string' && (rowBox(found) ?? found).closest('[data-agent-confirm]')) node.confirm = true;
+  }
+  return { el, node };
 }
 
 function kindOf(el: HTMLElement): FzAgentKind | null {
@@ -689,13 +738,13 @@ function textOf(el: HTMLElement, attribute: string, skip?: string): string {
 
 /**
  * The text a person reads in an element: what is aria-hidden inside it (icons, shortcuts) is
- * skipped, and so is a nested group (a tree item's children).
+ * skipped, and so are a nested group (a tree item's children), a popup, and what agents must not see.
  */
 function nameText(el: HTMLElement): string {
   const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   let text = '';
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const skip = node.parentElement?.closest('[aria-hidden=true], [role=group]');
+    const skip = node.parentElement?.closest(`${HIDDEN}, ${POPUP}, [role=group], [data-agent-secret]`);
     if (!skip || skip === el || !el.contains(skip)) text += node.textContent;
   }
   return squash(text);
@@ -729,17 +778,53 @@ function pathOf(tree: HTMLElement, item: HTMLElement): string {
 
 /** Body rows: a header row has column headers, not cells. */
 function gridRows(grid: HTMLElement): HTMLElement[] {
-  return [...grid.querySelectorAll<HTMLElement>('[role=row]')].filter((r) => r.closest('[role=grid]') === grid && r.querySelector('[role=gridcell], [role=rowheader]'));
+  return [...grid.querySelectorAll<HTMLElement>('[role=row]')].filter(
+    (r) => r.closest('[role=grid]') === grid && !r.closest(HIDDEN) && r.querySelector('[role=gridcell], [role=rowheader]'),
+  );
 }
 
 function rowCells(row: HTMLElement): HTMLElement[] {
   return [...row.querySelectorAll<HTMLElement>('[role=gridcell], [role=rowheader]')];
 }
 
-/** What a cell shows: an editable cell's value, else its text. */
+// shortcut: a cell belongs to the column at its position; count spans if grids with colspan or two header rows need it.
+function headerCells(grid: HTMLElement): HTMLElement[] {
+  return [...grid.querySelectorAll<HTMLElement>('[role=columnheader]')].filter((c) => c.closest('[role=grid]') === grid);
+}
+
+/** A hidden column keeps its place, without its title. */
+function cellTitle(head: HTMLElement): string {
+  return head.closest(HIDDEN) ? '' : nameText(head);
+}
+
+/** The controls in a cell: not the parts of one (a tag input's buttons), nor what a popup holds. */
+function controlsIn(cell: HTMLElement): Control[] {
+  const all = [...cell.querySelectorAll<Control>(CONTROLS)].filter((e) => {
+    const popup = e.parentElement?.closest(POPUP);
+    return kindOf(e) && !e.closest(HIDDEN) && !(popup && cell.contains(popup));
+  });
+  return all.filter((e) => !all.some((other) => other !== e && other.contains(e)));
+}
+
+/** The checkbox that selects the row: in a column without a title. One with a title ("Active") is data. */
+function rowBox(row: HTMLElement): HTMLInputElement | undefined {
+  const heads = headerCells(row.closest<HTMLElement>('[role=grid]')!);
+  return rowCells(row)
+    .filter((_, i) => !heads[i] || !cellTitle(heads[i]))
+    .flatMap(controlsIn)
+    .find((c): c is HTMLInputElement => c instanceof HTMLInputElement && c.type === 'checkbox');
+}
+
+/** What a cell shows: the value of the controls in it, else its text, else whether its checkbox is checked. */
 function cellText(cell: HTMLElement): string {
-  const field = cell.querySelector<HTMLInputElement>('input:not([type=checkbox]):not([type=radio]), textarea');
-  return field ? field.value : nameText(cell);
+  if (cell.closest(`${HIDDEN}, [data-agent-secret]`)) return '';
+  const controls = controlsIn(cell);
+  const states = controls.map((target) => describe({ ref: '', target })!.state);
+  const values = states.filter((s) => 'value' in s || 'filled' in s).map((s) => [s['value'] ?? ''].flat().join(', '));
+  if (values.length) return values.filter(Boolean).join(', ');
+  const box = states.findIndex((s) => 'checked' in s);
+  const checked = box < 0 || controls[box] === rowBox(cell.closest<HTMLElement>('[role=row]')!) ? '' : states[box]['checked'] ? 'checked' : 'unchecked';
+  return nameText(cell) || checked;
 }
 
 /** "INV-001 | Paid | $250": the row's non-empty cells. */
@@ -748,8 +833,47 @@ function rowText(row: HTMLElement): string {
 }
 
 function rowSelected(row: HTMLElement): boolean {
-  const box = row.querySelector<HTMLInputElement>('input[type=checkbox]');
-  return box ? box.checked : row.getAttribute('aria-selected') === 'true' || !!row.querySelector('[aria-selected=true]');
+  const box = rowBox(row);
+  return box ? box.checked : row.getAttribute('aria-selected') === 'true' || rowCells(row).some((c) => c.getAttribute('aria-selected') === 'true');
+}
+
+/** The one row a text names (the whole row, or one of its cells), or what is wrong with the text. */
+function findRow(grid: HTMLElement, text: string): HTMLElement | string {
+  const rows = gridRows(grid);
+  const want = squash(text).toLowerCase();
+  const matches = rows.filter((r) => rowText(r).toLowerCase() === want || rowCells(r).some((c) => cellText(c).toLowerCase() === want));
+  if (want && matches.length === 1) return matches[0];
+  const list = (matches.length ? matches : rows).slice(0, 10).map(rowText).join('; ');
+  return matches.length ? `${matches.length} rows match "${text}": ${list}. Use a cell only one row has.` : `No row has "${text}". Rows: ${list || 'none'}.`;
+}
+
+/** The control a step names by row and column, or what is wrong with them. */
+function cellControl(grid: HTMLElement, row: unknown, column: unknown): Control | string {
+  if (column === undefined) return 'Give args.column: the title of a column, or the label of a control in the row.';
+  const found = row === undefined ? null : findRow(grid, String(row));
+  if (typeof found === 'string') return found;
+  const titles = headerCells(grid).map(cellTitle);
+  const cells = found ? rowCells(found) : headerCells(grid);
+  const want = squash(String(column)).toLowerCase();
+  const named = cells.flatMap((cell, i) => controlsIn(cell).map((control, _, all) => ({ control, title: all.length === 1 ? (titles[i] ?? '') : '', label: labelOf(control) })));
+  const byTitle = named.filter((c) => want && c.title.toLowerCase() === want);
+  const matches = byTitle.length ? byTitle : named.filter((c) => want && c.label.toLowerCase() === want);
+  if (matches.length === 1) return matches[0].control;
+  const where = found ? ` in the row "${row}"` : ' in the header';
+  return `${matches.length ? `${matches.length} controls are called` : 'No control'} "${column}"${where}. Controls: ${named.map((c) => c.title || c.label).join(', ') || 'none'}.`;
+}
+
+/** "City: set, clear": each control the rows hold, once, by the name args.column takes. */
+function cellControls(rows: HTMLElement[][], titles: string[], boxes: (HTMLElement | undefined)[] = []): string[] {
+  const names = rows.flatMap((cells) =>
+    cells.flatMap((cell, i) =>
+      controlsIn(cell).flatMap((target, _, all) => {
+        const { label, actions } = describe({ ref: '', target })!;
+        return actions.length && !boxes.includes(target) ? `${(all.length === 1 && titles[i]) || label}: ${actions.join(', ')}` : [];
+      }),
+    ),
+  );
+  return [...new Set(names)];
 }
 
 /** The option labels a closed select lists in data-options (JSON), if any. */

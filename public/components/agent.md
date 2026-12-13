@@ -146,7 +146,7 @@ export class Demo {
 ## Accessibility
 
 - Agents see what people see: each control by its accessible name (the same label a screen reader reads), its hints and errors (aria-describedby), and nothing that is hidden, inert or aria-hidden (the page behind a modal).
-- Steps act as a person would, through the DOM (the pointer events of a click, typing then leaving the field), so forms, validation, Aria components and your listeners run as usual: a select opens and its option is clicked, a menu item is chosen through its submenus, a date picker moves to the month and the day is clicked.
+- Steps act as a person would, through the DOM (the pointer events of a click, typing then leaving the field), so forms, validation, Aria components and your listeners run as usual: a select opens and its option is clicked, a menu item is chosen through its submenus, a date picker moves to the month and the day is clicked, a grid cell is edited by row and column.
 - Nothing runs without your allow policy. Put data-agent-confirm around what a person must approve, data-agent-hidden around what agents must not reach; passwords, card numbers and one-time codes are never read.
 
 ## Source

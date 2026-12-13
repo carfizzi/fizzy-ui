@@ -7,7 +7,7 @@ import { FZ_DATE_PICKER } from './calendar';
 import { FZ_CHECKBOX } from './checkbox';
 import { FZ_CHIPS } from './chips';
 import { FZ_COMBOBOX } from './combobox';
-import { FZ_GRID } from './grid';
+import { FZ_GRID, FzSort } from './grid';
 import { FZ_LISTBOX } from './listbox';
 import { FZ_TREE, FzTreeNode } from './tree';
 import { FZ_FIELD } from './field';
@@ -518,5 +518,162 @@ describe('FzAgent with lists, trees, grids, chips and dates', () => {
     expect((await act('Due', 'set', 'tomorrow')).error).toMatchObject({ message: 'set needs args.value as a date: YYYY-MM-DD.' });
     expect(document.querySelector('[role=dialog]')).toBeNull();
     expect(host.due()).toEqual(new Date(2027, 4, 14));
+  });
+});
+
+@Component({
+  imports: [FZ_AGENT, FZ_CHECKBOX, FZ_GRID, FZ_MENU, FZ_SELECT],
+  template: `
+    <table fzGrid fzAgent aria-label="Team" [(sort)]="sort">
+      <tr fzGridRow>
+        <th fzGridCell role="columnheader"><input type="checkbox" fzCheckbox fzGridCellWidget aria-label="Select all" (change)="all.set(true)" /></th>
+        <th fzGridCell role="columnheader"><button fzGridSort="name">Name</button></th>
+        <th fzGridCell role="columnheader">City</th>
+        <th fzGridCell role="columnheader">Active</th>
+        <th fzGridCell role="columnheader">Role</th>
+        <th fzGridCell role="columnheader">Pin</th>
+        <th fzGridCell role="columnheader" data-agent-hidden>Salary</th>
+        <th fzGridCell role="columnheader"></th>
+      </tr>
+      @for (p of people(); track p.name) {
+        <tr fzGridRow>
+          <td fzGridCell><input type="checkbox" fzCheckbox fzGridCellWidget [attr.aria-label]="'Select ' + p.name" /></td>
+          <td fzGridCell>{{ p.name }}</td>
+          <td fzGridCell [disabled]="p.name === 'Alan'">
+            <input
+              fzGridCellInput
+              widgetType="editable"
+              [attr.aria-label]="p.name + ' city'"
+              [value]="p.city"
+              (activated)="log('start')"
+              (change)="log(p.name + ' ' + $any($event.target).value)"
+              (deactivated)="log('stop')"
+            />
+          </td>
+          <td fzGridCell><input type="checkbox" fzCheckbox fzGridCellWidget [attr.aria-label]="p.name + ' active'" [checked]="p.active" (change)="log('active ' + p.name)" /></td>
+          <td fzGridCell>
+            <fz-select fzGridCellWidget [attr.aria-label]="p.name + ' role'" [value]="p.role" (valueChange)="log(p.name + ' ' + $event)">
+              <fz-select-item value="dev" label="Developer" />
+              <fz-select-item value="pm" label="Manager" />
+            </fz-select>
+          </td>
+          <td fzGridCell><input type="password" fzGridCellWidget [attr.aria-label]="p.name + ' pin'" value="hunter2" /></td>
+          <td fzGridCell data-agent-hidden>90000</td>
+          <td fzGridCell>
+            <button fzGridCellWidget (click)="log('edit ' + p.name)">Edit</button>
+            <span data-agent-confirm><button (click)="log('delete ' + p.name)">Delete</button></span>
+            <button [fzMenuTrigger]="more.menu" aria-label="More"></button>
+            <div fzMenu #more="fzMenu" (itemSelected)="log($event + ' ' + p.name)"><div fzMenuItem value="archive">Archive</div><div fzMenuItem value="fire" data-agent-confirm>Fire</div></div>
+          </td>
+        </tr>
+      }
+    </table>
+    <div data-agent-secret>
+      <fz-select fzAgent aria-label="Diagnosis" value="flu"><fz-select-item value="flu" label="Flu" /></fz-select>
+    </div>
+  `,
+})
+class GridHost {
+  readonly sort = signal<FzSort | undefined>(undefined);
+  readonly all = signal(false);
+  readonly people = signal([
+    { name: 'Ada', city: 'London', active: true, role: 'dev' },
+    { name: 'Alan', city: 'Wilmslow', active: false, role: 'pm' },
+  ]);
+  readonly logged: string[] = [];
+  log(entry: string) {
+    this.logged.push(entry);
+  }
+}
+
+describe('FzAgent with grid cells', () => {
+  const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+  beforeAll(() => ['showPopover', 'hidePopover', 'togglePopover'].forEach((m) => (proto[m] ??= () => {})));
+  afterEach(() => (document.body.innerHTML = ''));
+
+  async function team() {
+    const fixture = TestBed.createComponent(GridHost);
+    await fixture.whenStable();
+    const agent = TestBed.inject(FzAgent);
+    agent.allow = () => true;
+    const grid = () => agent.snapshot().nodes.find((n) => n.label === 'Team')!;
+    const act = (action: string, args: object) => agent.act({ steps: [{ ref: 'Team', action, args } as never] });
+    return { host: fixture.componentInstance, agent, grid, act };
+  }
+
+  it('shows what each cell holds, never what is secret or hidden', async () => {
+    const { agent, grid } = await team();
+    expect(grid().state).toMatchObject({
+      columns: ['', 'Name', 'City', 'Active', 'Role', 'Pin', '', ''],
+      rows: ['Ada | London | checked | Developer | EditDelete', 'Alan | Wilmslow | unchecked | Manager | EditDelete'],
+      selected: [], // Active is data, not the row's selection
+      headerControls: ['Select all: check, uncheck, toggle', 'Name: press'],
+      cellControls: ['City: set, clear', 'Active: check, uncheck, toggle', 'Role: select, deselect', 'Pin: set, clear', 'Edit: press', 'Delete: press', 'More: press, choose'],
+    });
+    expect(JSON.stringify(agent.snapshot())).not.toMatch(/hunter2|90000|Salary/);
+    const diagnosis = agent.snapshot().nodes.find((n) => n.label === 'Diagnosis')!;
+    expect(diagnosis).toMatchObject({ secret: true, state: { filled: true } });
+    expect(diagnosis.state['value']).toBeUndefined();
+  });
+
+  it('edits a cell as a person would: starts editing, types, leaves', async () => {
+    const { host, act } = await team();
+    expect(await act('set', { row: 'Ada', column: 'City', value: 'Rome' })).toMatchObject({
+      ok: true,
+      results: [{ kind: 'textbox', label: 'Ada city', state: { value: 'Rome' } }],
+    });
+    expect(host.logged).toEqual(['start', 'Ada Rome', 'stop']);
+  });
+
+  it('uses any other control in a cell, with the actions that control takes', async () => {
+    const { host, act } = await team();
+    await act('check', { row: 'Alan', column: 'Active' });
+    await act('select', { row: 'Ada', column: 'Role', value: 'Manager' });
+    await act('press', { row: 'Alan', column: 'Edit' });
+    await act('choose', { row: 'Ada', column: 'More', value: 'Archive' });
+    expect(host.logged).toEqual(['active Alan', 'Ada pm', 'edit Alan', 'archive Ada']);
+    await act('press', { column: 'Name' }); // no row: the header
+    expect(host.sort()).toEqual({ column: 'name', direction: 'ascending' });
+    await act('check', { column: 'Select all' });
+    expect(host.all()).toBe(true);
+  });
+
+  it('selecting a row uses its own checkbox, not one that holds data', async () => {
+    const { host, grid, act } = await team();
+    await act('select', { value: 'Alan' });
+    expect(grid().state['selected']).toEqual([(grid().state['rows'] as string[])[1]]);
+    expect(host.logged).toEqual([]);
+  });
+
+  it('allow sees the control in the cell, so a guarded one asks a person', async () => {
+    const { host, agent, act } = await team();
+    agent.allow = ({ node }) => !node.confirm;
+    expect((await act('press', { row: 'Ada', column: 'Delete' })).error).toMatchObject({ code: 'denied', message: 'Not allowed: press "Delete".' });
+    expect(await act('press', { row: 'Ada', column: 'Edit' })).toMatchObject({ ok: true });
+    // a guarded menu item is known only after allow: refused, whatever allow said
+    expect((await act('choose', { row: 'Ada', column: 'More', value: 'Fire' })).error).toMatchObject({ message: expect.stringContaining('"Fire" needs a person') });
+    expect(host.logged).toEqual(['edit Ada']);
+  });
+
+  it('finds the row again after allow: the one approved, not the one now in its place', async () => {
+    const { host, agent, act } = await team();
+    agent.allow = () => {
+      host.people.update((p) => p.filter((x) => x.name !== 'Ada'));
+      return Promise.resolve().then(() => TestBed.tick()).then(() => true);
+    };
+    expect((await act('press', { row: 'Ada', column: 'Edit' })).error).toMatchObject({ code: 'invalid', message: expect.stringContaining('No row has "Ada"') });
+    expect(host.logged).toEqual([]);
+  });
+
+  it('says what is wrong with a cell', async () => {
+    const { act } = await team();
+    const message = async (action: string, args: object) => (await act(action, args)).error?.message;
+    expect(await message('set', { row: 'Alan', column: 'City', value: 'x' })).toBe('"Alan city" (textbox) takes nothing while disabled.');
+    expect(await message('press', { row: 'Ada', column: 'City' })).toBe('"Ada city" (textbox) takes set, clear.');
+    expect(await message('set', { row: 'Ada', column: 'Name', value: 'x' })).toBe('No control "Name" in the row "Ada". Controls: Select Ada, City, Active, Role, Pin, Edit, Delete, More.');
+    expect(await message('set', { row: 'Ada', column: 'Salary', value: 'x' })).toContain('No control "Salary"');
+    expect(await message('set', { row: 'Nobody', column: 'City', value: 'x' })).toContain('No row has "Nobody"');
+    expect(await message('set', { row: 'Ada', value: 'x' })).toContain('args.column');
+    expect(await message('set', { value: 'x' })).toContain('args.row and args.column');
   });
 });
