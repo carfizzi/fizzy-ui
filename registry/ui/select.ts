@@ -111,7 +111,8 @@ export class FzSelectItem<V = unknown> {
   selector: 'fz-select',
   imports: [CdkConnectedOverlay, ComboboxPopup, ComboboxWidget, Listbox, Option],
   hostDirectives: [{ directive: Combobox, inputs: ['disabled'] }],
-  host: { class: TRIGGER, '[attr.data-size]': 'size() ?? null', '(focusout)': 'touch.emit()' },
+  // data-options: the items are not projected, so the closed select leaves no option in the DOM for the agent bridge to read
+  host: { class: TRIGGER, '[attr.data-size]': 'size() ?? null', '[attr.data-options]': 'optionsKey()', '(focusout)': 'touch.emit()' },
   template: `
     <span class="truncate" [class.text-muted-foreground]="!selected()" [attr.data-placeholder]="selected() ? null : ''">{{ selected()?.text() ?? placeholder() }}</span>
     ${CHEVRON}
@@ -164,6 +165,7 @@ export class FzSelect<V = unknown> {
   readonly touch = output();
 
   protected readonly items = contentChildren(FzSelectItem<V>);
+  protected readonly optionsKey = computed(() => JSON.stringify(this.items().map((i) => i.text())));
   protected readonly combobox = inject(Combobox);
   private readonly popup = viewChild<ElementRef<HTMLElement>>('popup');
   protected readonly leaving = closingPopup(() => this.combobox, this.popup);
@@ -199,7 +201,8 @@ export class FzSelect<V = unknown> {
   selector: 'fz-multiselect',
   imports: [CdkConnectedOverlay, ComboboxPopup, ComboboxWidget, Listbox, Option],
   hostDirectives: [{ directive: Combobox, inputs: ['disabled'] }],
-  host: { class: TRIGGER, '[attr.data-size]': 'size() ?? null', '(focusout)': 'touch.emit()' },
+  // data-options: the items are not projected, so the closed select leaves no option in the DOM for the agent bridge to read
+  host: { class: TRIGGER, '[attr.data-size]': 'size() ?? null', '[attr.data-options]': 'optionsKey()', '(focusout)': 'touch.emit()' },
   template: `
     <span class="truncate" [class.text-muted-foreground]="!summary()" [attr.data-placeholder]="summary() ? null : ''">{{ summary() || placeholder() }}</span>
     ${CHEVRON}
@@ -244,6 +247,7 @@ export class FzMultiselect<V = unknown> {
   readonly touch = output();
 
   protected readonly items = contentChildren(FzSelectItem<V>);
+  protected readonly optionsKey = computed(() => JSON.stringify(this.items().map((i) => i.text())));
   protected readonly combobox = inject(Combobox);
   private readonly popup = viewChild<ElementRef<HTMLElement>>('popup');
   protected readonly leaving = closingPopup(() => this.combobox, this.popup);

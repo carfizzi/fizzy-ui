@@ -11,7 +11,7 @@ import { FZ_GRID } from './grid';
 import { FZ_LISTBOX } from './listbox';
 import { FZ_TREE, FzTreeNode } from './tree';
 import { FZ_FIELD } from './field';
-import { FZ_MENU } from './menu';
+import { FZ_CONTEXT_MENU, FZ_MENU } from './menu';
 import { FZ_MULTISELECT, FZ_SELECT } from './select';
 import { FZ_TABS } from './tabs';
 
@@ -202,7 +202,7 @@ describe('FzAgent', () => {
 
 // Aria components, driven through their roles as a person (or a CDK harness) would: no component imports agent.ts.
 @Component({
-  imports: [FZ_AGENT, FZ_COMBOBOX, FZ_FIELD, FZ_MENU, FZ_MULTISELECT, FZ_SELECT, FZ_TABS],
+  imports: [FZ_AGENT, FZ_COMBOBOX, FZ_CONTEXT_MENU, FZ_FIELD, FZ_MENU, FZ_MULTISELECT, FZ_SELECT, FZ_TABS],
   template: `
     <div fzField>
       <label>Plan</label>
@@ -234,6 +234,13 @@ describe('FzAgent', () => {
       <div fzMenuItem value="share" [submenu]="share.menu">Share</div>
       <div fzMenuItem value="delete" [disabled]="true">Delete</div>
     </div>
+    <div fzAgent [fzContextMenu]="ctx" tabindex="0" aria-label="Canvas">Right-click here</div>
+    <div fzMenu #ctx="fzMenu" (itemSelected)="action.set($event)">
+      <div fzMenuItem value="reload">Reload</div>
+      <div fzMenuItem value="inspect" [disabled]="true">Inspect</div>
+    </div>
+    <div fzAgent [fzContextMenu]="row" tabindex="0">A file   row</div>
+    <div fzMenu #row="fzMenu"><div fzMenuItem value="open">Open</div></div>
     <div fzMenu #share="fzMenu" (itemSelected)="action.set($event)">
       <div fzMenuItem value="email">Email</div>
     </div>
@@ -266,7 +273,11 @@ describe('FzAgent with Aria components', () => {
 
   it('describes them by role, with the value a person sees', async () => {
     const { node } = await aria();
-    expect(node('Plan')).toMatchObject({ kind: 'combobox', state: { value: '' }, actions: ['select', 'deselect'] });
+    // closed: the options come from data-options, the items are not in the DOM
+    expect(node('Plan')).toMatchObject({ kind: 'combobox', state: { value: '', options: ['Free', 'Pro', 'Team'] }, actions: ['select', 'deselect'] });
+    expect(node('Fruits').state['options']).toEqual(['Apple', 'Kiwi']);
+    expect(node('Canvas')).toMatchObject({ kind: 'contextmenu', state: {}, actions: ['choose'] });
+    expect(node('A file row')).toMatchObject({ kind: 'contextmenu' }); // no label: named by what it shows
     expect(node('Country')).toMatchObject({ kind: 'combobox', state: { value: '' }, actions: ['set', 'clear', 'select'] });
     expect(node('Settings')).toMatchObject({ kind: 'tablist', state: { value: 'Account', options: ['Account', 'Password', 'Billing'] }, actions: ['select'] });
     expect(node('File')).toMatchObject({ kind: 'button', state: { expanded: false }, actions: ['press', 'choose'] });
@@ -276,12 +287,13 @@ describe('FzAgent with Aria components', () => {
     const { host, node, act } = await aria();
     expect(await act('Plan', 'select', 'Pro')).toMatchObject({ ok: true, results: [{ state: { value: 'Pro' } }] });
     expect(host.plan()).toBe('pro');
-    expect(node('Plan').state['options']).toBeUndefined(); // closed again
+    const expanded = () => document.querySelector('fz-select')!.getAttribute('aria-expanded');
+    expect(expanded()).toBe('false'); // closed again
 
     expect((await act('Plan', 'select', 'Team')).error).toMatchObject({ code: 'invalid', message: '"Team" is disabled.' });
     expect((await act('Plan', 'select', 'Gold')).error).toMatchObject({ message: 'No option "Gold". Options: Free, Pro, Team.' });
     expect((await act('Plan', 'deselect', 'Pro')).error).toMatchObject({ message: 'deselect is only for lists with many choices.' });
-    expect(node('Plan').state['options']).toBeUndefined();
+    expect(expanded()).toBe('false');
     expect(host.plan()).toBe('pro');
   });
 
@@ -323,6 +335,14 @@ describe('FzAgent with Aria components', () => {
     expect(host.action()).toBe('email');
     expect((await act('File', 'choose', 'Delete')).error).toMatchObject({ message: '"Delete" is disabled.' });
     expect(node('File').state['expanded']).toBe(false);
+  });
+
+  it('a context menu: right-clicks the area and chooses the item', async () => {
+    const { host, act } = await aria();
+    expect(await act('Canvas', 'choose', 'Reload')).toMatchObject({ ok: true });
+    expect(host.action()).toBe('reload');
+    expect((await act('Canvas', 'choose', 'Inspect')).error).toMatchObject({ message: '"Inspect" is disabled.' });
+    expect(document.querySelector('[data-context-menu] [aria-expanded=true]')).toBeNull();
   });
 
   it('reports a person\'s pick on an Aria component as a user change', async () => {

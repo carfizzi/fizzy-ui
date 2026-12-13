@@ -2,7 +2,7 @@ import { ApplicationRef, DestroyRef, Directive, ElementRef, Injectable, afterNex
 
 export type FzAgentKind =
   | 'textbox' | 'spinbutton' | 'slider' | 'checkbox' | 'switch' | 'radio' | 'combobox' | 'listbox' | 'tags'
-  | 'tablist' | 'tree' | 'grid' | 'date' | 'menubar' | 'button';
+  | 'tablist' | 'tree' | 'grid' | 'date' | 'menubar' | 'contextmenu' | 'button';
 export type FzAgentAction =
   | 'set' | 'clear' | 'check' | 'uncheck' | 'toggle' | 'select' | 'deselect' | 'expand' | 'collapse' | 'add' | 'remove' | 'choose' | 'press';
 
@@ -302,7 +302,7 @@ export class FzAgent {
 
   /** Opens the menu (or uses the menubar's own items) and clicks through the path of labels. */
   private async choose(el: Control, kind: FzAgentKind, path: string[]): Promise<string | void> {
-    let menu: HTMLElement | null = kind === 'menubar' ? el : await this.open(el);
+    let menu: HTMLElement | null = kind === 'menubar' ? el : kind === 'contextmenu' ? await this.openContextMenu(el) : await this.open(el);
     let opened: HTMLElement | null = kind === 'menubar' ? null : menu;
     for (const [i, label] of path.entries()) {
       const items = menu ? menuItems(menu) : [];
@@ -454,6 +454,18 @@ export class FzAgent {
     await this.settle();
   }
 
+  /** Right-clicks the area at its center, as a person would; its hidden anchor then controls the menu. */
+  private async openContextMenu(area: HTMLElement): Promise<HTMLElement | null> {
+    const anchor = area.querySelector<HTMLElement>('[ngMenuTrigger]');
+    if (!anchor) return null;
+    if (!popupOf(anchor)) {
+      const box = area.getBoundingClientRect();
+      press(area, { button: 2, buttons: 2, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }, 'contextmenu');
+      await this.settle();
+    }
+    return popupOf(anchor);
+  }
+
   private async open(el: HTMLElement): Promise<HTMLElement | null> {
     if (el.getAttribute('aria-expanded') !== 'true') {
       press(el);
@@ -469,7 +481,7 @@ export class FzAgent {
  * Works on native inputs (text, email, number, range, checkbox, switch, radio…), textareas, single
  * selects and buttons, and on the element that carries the role: combobox (select, multiselect,
  * combobox input), listbox (chips too), tablist, tree, grid (rows by their text), menubar, a button
- * that opens a menu; and on a date picker, a calendar and a tag input. On a component whose host
+ * that opens a menu, a right-click area (`fzContextMenu`); and on a date picker, a calendar and a tag input. On a component whose host
  * has no role, it takes the first control inside (`fz-chip-listbox` → its listbox).
  * Mark containers with `data-agent-hidden` (out of reach), `data-agent-confirm` (a person must
  * approve) or `data-agent-secret` (value never read).
@@ -534,9 +546,10 @@ function describe(control: FzAgentControl): FzAgentNode | null {
       }
       // A select shows its value as text (or a placeholder, marked data-placeholder); an input in its value.
       state['value'] = el instanceof HTMLInputElement ? el.value : el.querySelector('[data-placeholder]') ? '' : nameText(el);
-      // shortcut: a popup's options exist only while it is open, so a closed select lists none; read the items' data if agents need them up front.
+      // An open list shows its options; a closed select lists them in data-options (its items are not in the DOM).
       const list = popupOf(el);
-      if (list) state['options'] = [...list.querySelectorAll<HTMLElement>('[role=option]')].map(nameText);
+      const options = list ? [...list.querySelectorAll<HTMLElement>('[role=option]')].map(nameText) : listed(el);
+      if (options) state['options'] = options;
       actions = el instanceof HTMLInputElement ? ['set', 'clear', 'select'] : ['select', 'deselect'];
       break;
     }
@@ -576,6 +589,9 @@ function describe(control: FzAgentControl): FzAgentNode | null {
     case 'tags':
       state['value'] = tags(el).map(nameText);
       actions = ['add', 'remove'];
+      break;
+    case 'contextmenu':
+      actions = ['choose'];
       break;
     case 'menubar':
       state['options'] = menuItems(el).map(nameText);
@@ -619,6 +635,7 @@ function stateKey(node: FzAgentNode | null) {
 function kindOf(el: HTMLElement): FzAgentKind | null {
   const role = el.getAttribute('role');
   if (el.hasAttribute('data-chip-input')) return 'tags';
+  if (el.hasAttribute('data-context-menu')) return 'contextmenu';
   if (el instanceof HTMLTextAreaElement) return 'textbox';
   if (el instanceof HTMLSelectElement) return el.multiple ? null : 'combobox';
   if (el instanceof HTMLButtonElement) return el.hasAttribute('data-date-picker') ? 'date' : 'button';
@@ -659,7 +676,9 @@ function labelOf(el: Control): string {
     [...('labels' in el && el.labels instanceof NodeList ? el.labels : [])].map((l) => squash(l.textContent ?? '')).join(' ') ||
     (el instanceof HTMLButtonElement || el.getAttribute('role') === 'button' ? nameText(el) : '') ||
     (el instanceof HTMLInputElement && ['button', 'submit', 'reset'].includes(el.type) ? el.value : '') ||
-    squash(el.title || el.getAttribute('placeholder') || '');
+    squash(el.title || el.getAttribute('placeholder') || '') ||
+    // a right-click area is named by what it shows, unless it has a label
+    (el.hasAttribute('data-context-menu') ? clip(nameText(el)) : '');
   return name.trim();
 }
 
@@ -733,6 +752,20 @@ function rowSelected(row: HTMLElement): boolean {
   return box ? box.checked : row.getAttribute('aria-selected') === 'true' || !!row.querySelector('[aria-selected=true]');
 }
 
+/** The option labels a closed select lists in data-options (JSON), if any. */
+function listed(el: HTMLElement): string[] | undefined {
+  try {
+    const options: unknown = JSON.parse(el.getAttribute('data-options') ?? 'null');
+    return Array.isArray(options) ? options.map(String) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function clip(text: string, max = 80) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
 function tags(el: HTMLElement): HTMLElement[] {
   return [...el.querySelectorAll<HTMLElement>('li')];
 }
@@ -772,15 +805,15 @@ function fire(el: HTMLElement, type: string) {
 }
 
 /** A mouse click's whole event sequence, as the CDK test harnesses send it: Aria acts on pointer events. */
-function press(el: HTMLElement, modifiers: { ctrlKey?: boolean } = {}) {
-  const init = { bubbles: true, cancelable: true, composed: true, button: 0, buttons: 1, detail: 1, ...modifiers };
+function press(el: HTMLElement, options: MouseEventInit = {}, type = 'click') {
+  const init = { bubbles: true, cancelable: true, composed: true, button: 0, buttons: 1, detail: 1, ...options };
   const Pointer = typeof PointerEvent === 'undefined' ? MouseEvent : PointerEvent;
   el.dispatchEvent(new Pointer('pointerdown', init));
   el.dispatchEvent(new MouseEvent('mousedown', init));
   el.dispatchEvent(new Pointer('pointerup', init));
   el.dispatchEvent(new MouseEvent('mouseup', init));
   // A dispatched click still runs a native control's activation (toggle, submit), and keeps the modifiers.
-  el.dispatchEvent(new MouseEvent('click', init));
+  el.dispatchEvent(new MouseEvent(type, init));
 }
 
 function key(el: HTMLElement, name: string, shiftKey = false) {
