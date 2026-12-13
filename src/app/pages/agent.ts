@@ -16,7 +16,7 @@ import { AgentExample } from './agent-example';
         form is written for it: the model reads the labels, options and errors you see, and works the same select and calendar.
       </p>
 
-      <div class="rounded-lg border p-6"><app-agent-example /></div>
+      <app-agent-example />
 
       <h2 class="mt-4 text-xl font-semibold tracking-tight">How it works</h2>
       <ol class="max-w-2xl list-decimal space-y-1 pl-6">

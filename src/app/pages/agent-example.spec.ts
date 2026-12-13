@@ -18,7 +18,12 @@ async function setup(...replies: object[]) {
     const { status = 200, ...body } = replies[sent.length - 1] as { status?: number };
     return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-should-retry': 'false' } }));
   });
+  // jsdom has no layout: nothing to scroll, no media to match
+  const scrolled: string[] = [];
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this.textContent!.trim()); };
   const fixture = TestBed.createComponent(AgentExample);
+  fixture.componentRef.setInput('pace', 0);
   document.body.appendChild(fixture.nativeElement);
   await fixture.whenStable();
   const el: HTMLElement = fixture.nativeElement;
@@ -31,12 +36,12 @@ async function setup(...replies: object[]) {
   const log = () => [...el.querySelectorAll('[role=log] p')].map((l) => l.textContent!.trim());
   const results = (i: number) => (sent[i].messages.at(-1)!.content as Block[]).map((b) => ({ isError: b['is_error'], ...JSON.parse(b['content'] as string) }));
     const choose = async (label: string) => {
-    el.querySelector<HTMLElement>('form fz-select')!.click();
+    el.querySelector<HTMLElement>('[aria-labelledby=setup-title] fz-select')!.click();
     await fixture.whenStable();
     [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent!.trim() === label)!.click();
     await fixture.whenStable();
   };
-  return { fixture, el, button, send, sent, requests, log, results, choose };
+  return { fixture, el, button, send, sent, requests, log, results, choose, scrolled };
 }
 
 const FILL = tool('act', {
@@ -80,23 +85,25 @@ describe('AgentExample', () => {
     expect(results(1)[0]).toMatchObject({ isError: true, ok: false, done: 4, error: { code: 'denied' } });
     expect(el.textContent).not.toContain('Booked:');
 
-    el.querySelector<HTMLInputElement>('form input:not([type=password])')!.value = 'Thanks';
+    el.querySelector('textarea')!.value = 'Thanks';
     await send();
     await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Anything else?'));
     expect(sent[2].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user']);
   });
 
   it('Stop ends a run that waits for the person, and the unfinished turn is not sent again', async () => {
-    const { button, send, sent, log } = await setup(reply('tool_use', FILL), reply('end_turn', text('Hello.')));
+    const { el, button, send, sent, log } = await setup(reply('tool_use', FILL), reply('end_turn', text('Hello.')));
     await send();
     await vi.waitFor(() => expect(button('Stop') && button('Allow')).toBeTruthy());
     button('Stop')!.click();
     await vi.waitFor(() => expect(log().at(-1)).toBe('Note: Stopped.'));
+    expect(el.querySelector('textarea')!.value).toContain('Ada Lovelace'); // back, to send it again
     expect(button('Allow')).toBeUndefined();
     await vi.waitFor(() => expect(button('Stop')).toBeUndefined());
     await send();
     await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Hello.'));
     expect(sent[1].messages.length).toBe(1);
+    expect(el.querySelector('textarea')!.value).toBe('');
   });
 
   it('says what went wrong, and lets go of the bridge when it leaves', async () => {
@@ -156,7 +163,7 @@ describe('AgentExample', () => {
     expect(log().at(-1)).toBe('Note: New conversation with GPT.');
     expect(el.querySelector('[fzAlert]')!.textContent).toContain('straight to OpenAI');
     expect(el.querySelector<HTMLInputElement>('input[type=password]')!.value).toBe('');
-    el.querySelector<HTMLInputElement>('form input:not([type=password])')!.value = 'Hello';
+    el.querySelector('textarea')!.value = 'Hello';
     await send();
     await vi.waitFor(() => expect(log().at(-1)).toBe('GPT: Booked.'));
     expect(requests[1].body['input']).toEqual([{ role: 'user', content: 'Hello' }]);
@@ -184,5 +191,37 @@ describe('AgentExample', () => {
     await send();
     await vi.waitFor(() => expect(log().at(-1)).toBe('Grok: Booked.'));
     expect(JSON.parse((requests[1].body['input'].at(-1) as { output: string }).output)).toMatchObject({ ok: false, error: { code: 'invalid' } });
+  });
+
+  it('marks the control in use, one at a time, and brings it, the question and the answer into view', async () => {
+    const { fixture, el, button, send, log, scrolled } = await setup(reply('tool_use', FILL), reply('end_turn', text('Done.')));
+    fixture.componentRef.setInput('pace', 20);
+    const marked: string[] = [];
+    new MutationObserver(() => {
+      const now = [...el.querySelectorAll('[data-acting]')].map((e) => (e.querySelector('label') ?? e).textContent!.trim()).join('+');
+      if (now !== marked.at(-1)) marked.push(now);
+    }).observe(el, { subtree: true, attributeFilter: ['data-acting'] });
+    await send();
+    await vi.waitFor(() => expect(button('Allow')).toBeTruthy());
+    expect(marked).toEqual(['Guest name', 'Room', 'Arrival', 'Extras', 'Book']);
+    await fixture.whenStable();
+    expect(scrolled.at(-1)).toContain('Claude wants to press “Book”.');
+    button('Allow')!.click();
+    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Done.'));
+    await vi.waitFor(() => expect(scrolled.at(-1)).toBe('Claude: Done.'));
+    expect(el.querySelector('[data-acting]')).toBeNull();
+  });
+
+  it('Enter sends; Shift+Enter and an input method do not; nothing is sent without a key', async () => {
+    const { fixture, el, sent, log } = await setup(reply('end_turn', text('Hi.')));
+    const enter = (init: object = {}) => el.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
+    enter();
+    el.querySelector<HTMLInputElement>('input[type=password]')!.value = 'sk-test';
+    enter({ shiftKey: true });
+    enter({ isComposing: true });
+    await fixture.whenStable();
+    expect(sent.length).toBe(0);
+    enter();
+    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Hi.'));
   });
 });
