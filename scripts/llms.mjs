@@ -61,6 +61,7 @@ function index(docs) {
     `- [Installation](${SITE}installation): \`init\`, \`add\`, customizing`,
     `- [Forms](${SITE}forms): Signal Forms, Reactive Forms, ngModel, errors`,
     `- [Theming](${SITE}theming): tokens, dark mode, sizes, motion, right-to-left`,
+    `- [AI agent](${SITE}agent): Claude uses a form through the agent bridge (tools, confirmation)`,
     '',
     '## Components',
     '',

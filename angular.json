@@ -20,6 +20,7 @@
             "server": "src/main.server.ts",
             "outputMode": "static",
             "tsConfig": "tsconfig.app.json",
+            "allowedCommonJsDependencies": ["standardwebhooks"],
             "assets": [
               {
                 "glob": "**/*",
