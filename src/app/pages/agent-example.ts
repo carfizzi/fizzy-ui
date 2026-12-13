@@ -162,6 +162,7 @@ export class AgentExample {
   protected readonly provider = computed(() => PROVIDERS.find((p) => p.name === this.name())!);
   private readonly agent = inject(FzAgent);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly el: HTMLElement = inject(ElementRef).nativeElement;
   private history: unknown[] = [];
   private abort?: AbortController;
@@ -176,7 +177,7 @@ export class AgentExample {
       await this.pause(signal);
       return !node.confirm || this.ask(what, signal);
     };
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.stop();
       this.agent.allow = undefined;
     });
@@ -255,13 +256,10 @@ export class AgentExample {
 
   private say(from: Entry['from'], text: string) {
     this.entries.update((list) => [...list, { from, text }]);
-    afterNextRender(
-      () => {
-        const log = this.el.querySelector('[role=log]')!;
-        log.scrollTop = log.scrollHeight;
-      },
-      { injector: this.injector },
-    );
+    this.rendered(() => {
+      const log = this.el.querySelector('[role=log]')!;
+      log.scrollTop = log.scrollHeight;
+    });
   }
 
   protected look({ from }: Entry) {
@@ -271,8 +269,15 @@ export class AgentExample {
 
   /** On a phone the chat and the form don't fit together: bring into view what matters now. */
   private show(selector: string) {
-    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    afterNextRender(() => this.el.querySelector(selector)?.scrollIntoView({ block: 'nearest', behavior }), { injector: this.injector });
+    this.rendered(() => {
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      this.el.querySelector(selector)?.scrollIntoView({ block: 'nearest', behavior });
+    });
+  }
+
+  /** Once the change is on the page; never if the person left it while the model was working. */
+  private rendered(then: () => void) {
+    if (!this.destroyRef.destroyed) afterNextRender(then, { injector: this.injector });
   }
 
   private pause(signal: AbortSignal) {

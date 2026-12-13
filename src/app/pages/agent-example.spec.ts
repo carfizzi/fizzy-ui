@@ -9,6 +9,9 @@ const reply = (stop_reason: string, ...content: Block[]) => ({ id: 'msg', type: 
 const tool = (name: string, input: object = {}) => ({ type: 'tool_use', id: `call-${name}`, name, input });
 const text = (text: string) => ({ type: 'text', text });
 
+// CI machines are slow: a whole booking takes more than waitFor's default second there.
+const until = (check: () => void) => vi.waitFor(check, { timeout: 15_000 });
+
 async function setup(...replies: object[]) {
   const requests: { url: string; headers: Headers; body: Record<string, unknown[]> }[] = [];
   const sent: { messages: { role: string; content: string | Block[] }[] }[] = [];
@@ -54,10 +57,11 @@ const FILL = tool('act', {
   ],
 });
 
-describe('AgentExample', () => {
+describe('AgentExample', { timeout: 30_000 }, () => {
   const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
   beforeAll(() => ['showPopover', 'hidePopover', 'togglePopover'].forEach((m) => (proto[m] ??= () => {})));
   afterEach(() => {
+    TestBed.resetTestingModule(); // ends a run still going, before its stubs go away
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
   });
@@ -65,13 +69,13 @@ describe('AgentExample', () => {
   it('Claude reads the form, fills it, and books once the person allows it', async () => {
     const { el, button, send, sent, log, results } = await setup(reply('tool_use', tool('snapshot')), reply('tool_use', FILL), reply('end_turn', text('Booked.')));
     await send();
-    await vi.waitFor(() => expect(button('Allow')).toBeTruthy());
+    await until(() => expect(button('Allow')).toBeTruthy());
     expect(results(1)[0].nodes.map((n: { label: string }) => n.label)).toEqual(['Guest name', 'Room', 'Arrival', 'Extras', 'Book']); // not the key
     expect(JSON.stringify(sent)).not.toContain('sk-test');
     expect((await axe.run(el, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })).violations).toEqual([]);
 
     button('Allow')!.click();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Booked.'));
+    await until(() => expect(log().at(-1)).toBe('Claude: Booked.'));
     expect(results(2)[0]).toMatchObject({ isError: false, ok: true, done: 5 });
     expect(el.textContent).toContain('Booked: Ada Lovelace, double room, Fri May 03 2030.');
   });
@@ -79,29 +83,29 @@ describe('AgentExample', () => {
   it('a denied step goes back to Claude as an error; the next message keeps the conversation', async () => {
     const { el, button, send, sent, log, results } = await setup(reply('tool_use', FILL), reply('end_turn', text('Not booked.')), reply('end_turn', text('Anything else?')));
     await send();
-    await vi.waitFor(() => expect(button('Deny')).toBeTruthy());
+    await until(() => expect(button('Deny')).toBeTruthy());
     button('Deny')!.click();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Not booked.'));
+    await until(() => expect(log().at(-1)).toBe('Claude: Not booked.'));
     expect(results(1)[0]).toMatchObject({ isError: true, ok: false, done: 4, error: { code: 'denied' } });
     expect(el.textContent).not.toContain('Booked:');
 
     el.querySelector('textarea')!.value = 'Thanks';
     await send();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Anything else?'));
+    await until(() => expect(log().at(-1)).toBe('Claude: Anything else?'));
     expect(sent[2].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user']);
   });
 
   it('Stop ends a run that waits for the person, and the unfinished turn is not sent again', async () => {
     const { el, button, send, sent, log } = await setup(reply('tool_use', FILL), reply('end_turn', text('Hello.')));
     await send();
-    await vi.waitFor(() => expect(button('Stop') && button('Allow')).toBeTruthy());
+    await until(() => expect(button('Stop') && button('Allow')).toBeTruthy());
     button('Stop')!.click();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Note: Stopped.'));
+    await until(() => expect(log().at(-1)).toBe('Note: Stopped.'));
     expect(el.querySelector('textarea')!.value).toContain('Ada Lovelace'); // back, to send it again
     expect(button('Allow')).toBeUndefined();
-    await vi.waitFor(() => expect(button('Stop')).toBeUndefined());
+    await until(() => expect(button('Stop')).toBeUndefined());
     await send();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Hello.'));
+    await until(() => expect(log().at(-1)).toBe('Claude: Hello.'));
     expect(sent[1].messages.length).toBe(1);
     expect(el.querySelector('textarea')!.value).toBe('');
   });
@@ -109,9 +113,9 @@ describe('AgentExample', () => {
   it('says what went wrong, and lets go of the bridge when it leaves', async () => {
     const { fixture, send, log } = await setup({ status: 401, type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }, reply('refusal'));
     await send();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Note: The API key is not valid.'));
+    await until(() => expect(log().at(-1)).toBe('Note: The API key is not valid.'));
     await send();
-    await vi.waitFor(() => expect(log().at(-1)).toContain('Claude declined'));
+    await until(() => expect(log().at(-1)).toContain('Claude declined'));
     fixture.destroy();
     expect(TestBed.inject(FzAgent).allow).toBeUndefined();
   });
@@ -145,10 +149,10 @@ describe('AgentExample', () => {
     const { el, button, choose, send, requests, log } = await setup(...p.replies);
     await choose(`${p.name} (${p.company})`);
     await send();
-    await vi.waitFor(() => expect(button('Allow')).toBeTruthy());
+    await until(() => expect(button('Allow')).toBeTruthy());
     expect(el.textContent).toContain(`${p.name} wants to press “Book”.`);
     button('Allow')!.click();
-    await vi.waitFor(() => expect(log().at(-1)).toBe(`${p.name}: Booked.`));
+    await until(() => expect(log().at(-1)).toBe(`${p.name}: Booked.`));
     expect(el.textContent).toContain('Booked: Ada Lovelace, double room, Fri May 03 2030.');
     expect(requests.map((r) => r.url)).toEqual([p.url, p.url, p.url]);
     expect(requests[0].headers.get('authorization')).toBe('Bearer sk-test');
@@ -158,14 +162,14 @@ describe('AgentExample', () => {
   it('another model starts a new conversation, with its own key', async () => {
     const { el, choose, send, requests, log } = await setup(reply('end_turn', text('Hi.')), OTHERS[0].replies[2]);
     await send();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Hi.'));
+    await until(() => expect(log().at(-1)).toBe('Claude: Hi.'));
     await choose('GPT (OpenAI)');
     expect(log().at(-1)).toBe('Note: New conversation with GPT.');
     expect(el.querySelector('[fzAlert]')!.textContent).toContain('straight to OpenAI');
     expect(el.querySelector<HTMLInputElement>('input[type=password]')!.value).toBe('');
     el.querySelector('textarea')!.value = 'Hello';
     await send();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('GPT: Booked.'));
+    await until(() => expect(log().at(-1)).toBe('GPT: Booked.'));
     expect(requests[1].body['input']).toEqual([{ role: 'user', content: 'Hello' }]);
     // what the notice promises: the key goes to the provider chosen, and is written nowhere
     expect(requests.map((r) => new URL(r.url).host)).toEqual(['api.anthropic.com', 'api.openai.com']);
@@ -181,7 +185,7 @@ describe('AgentExample', () => {
     const { choose, send, log } = await setup(answer);
     await choose('Grok (xAI)');
     await send();
-    await vi.waitFor(() => expect(log().at(-1)).toBe(note));
+    await until(() => expect(log().at(-1)).toBe(note));
   });
 
   it('broken arguments go back to the model as an error, not to the page', async () => {
@@ -189,7 +193,7 @@ describe('AgentExample', () => {
     const { choose, send, requests, log } = await setup(broken, OTHERS[1].replies[2]);
     await choose('Grok (xAI)');
     await send();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Grok: Booked.'));
+    await until(() => expect(log().at(-1)).toBe('Grok: Booked.'));
     expect(JSON.parse((requests[1].body['input'].at(-1) as { output: string }).output)).toMatchObject({ ok: false, error: { code: 'invalid' } });
   });
 
@@ -202,13 +206,13 @@ describe('AgentExample', () => {
       if (now !== marked.at(-1)) marked.push(now);
     }).observe(el, { subtree: true, attributeFilter: ['data-acting'] });
     await send();
-    await vi.waitFor(() => expect(button('Allow')).toBeTruthy());
+    await until(() => expect(button('Allow')).toBeTruthy());
     expect(marked).toEqual(['Guest name', 'Room', 'Arrival', 'Extras', 'Book']);
     await fixture.whenStable();
     expect(scrolled.at(-1)).toContain('Claude wants to press “Book”.');
     button('Allow')!.click();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Done.'));
-    await vi.waitFor(() => expect(scrolled.at(-1)).toBe('Claude: Done.'));
+    await until(() => expect(log().at(-1)).toBe('Claude: Done.'));
+    await until(() => expect(scrolled.at(-1)).toBe('Claude: Done.'));
     expect(el.querySelector('[data-acting]')).toBeNull();
   });
 
@@ -222,6 +226,15 @@ describe('AgentExample', () => {
     await fixture.whenStable();
     expect(sent.length).toBe(0);
     enter();
-    await vi.waitFor(() => expect(log().at(-1)).toBe('Claude: Hi.'));
+    await until(() => expect(log().at(-1)).toBe('Claude: Hi.'));
+  });
+
+  it('leaving the page while the model works ends the run quietly', async () => {
+    const { fixture, button, send } = await setup(reply('tool_use', FILL));
+    await send();
+    await until(() => expect(button('Allow')).toBeTruthy());
+    fixture.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 50)); // an error after this fails the run as unhandled
+    expect(TestBed.inject(FzAgent).allow).toBeUndefined();
   });
 });
